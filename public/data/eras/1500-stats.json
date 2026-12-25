@@ -22,7 +22,7 @@
     "army": { "name": "Standing army", "short": "Army", "about": "Soldiers under arms in peacetime: a share of the manpower, but never more than the treasury can pay for." },
     "armyQuality": { "name": "Army quality", "short": "Quality", "about": "How good each soldier is, 0 to 100 (50 = an ordinary army of the age)." },
     "aggression": { "name": "Aggression", "about": "How likely it is to start wars, 0 (never) to 100 (always looking for one). Later the AI will use this." },
-    "gdp": { "name": "Economy (GDP)", "short": "GDP", "about": "Everything the people make in a year: population × wealth per person." },
+    "gdp": { "name": "Economy (GDP)", "short": "GDP", "about": "Annual production includes what people make at their starting productivity plus the output of completed farms, markets, workshops and ports." },
     "income": { "name": "Yearly income", "short": "Income", "about": "Taxes the state actually collects: GDP × tax rate. States in 1500 collected only a few % of GDP." },
     "upkeep": { "name": "Yearly upkeep", "short": "Upkeep", "about": "What the state spends every year: paying the army, plus the court and officials." },
     "net": { "name": "Net income", "short": "Net", "about": "Income minus upkeep: what's left over (or missing) each year." },

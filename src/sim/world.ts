@@ -42,11 +42,11 @@ export interface NationLive {
   population: number;
   treasury: number;
   development: number;
-  /** Building levels by building id. */
+  /** Counts of completed sites by building id. */
   buildings: Record<string, number>;
   /** Under construction: which building, months left, and the pixel it stands on. */
   building: { id: string; monthsLeft: number; at: number }[];
-  /** Where finished buildings stand (one per level built), for the map. */
+  /** Where finished buildings stand, for the map and land transfers. */
   sites: { id: string; at: number }[];
   divisions: DivisionLive[];
   /** Its armies (see armies.ts); divisions not in one are in the reserve. */
@@ -154,6 +154,16 @@ export interface WorldOptions {
 
 const pairKey = (a: number, b: number): number => (a < b ? a * 65536 + b : b * 65536 + a);
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Preserve existing investments. Beyond five, each additional site adds a smaller bonus. */
+export function siteBenefit(count: number): number {
+  return count <= 5 ? count : 5 + Math.log1p(count - 5);
+}
+
+/** The workforce available for construction grows more slowly than the population. */
+function workforce(population: number): number {
+  return 1 + Math.log2(1 + Math.max(0, population) / 1_000_000);
+}
 
 export class World {
   year: number;
@@ -320,9 +330,14 @@ export class World {
   private liveState(id: number, tributeIn: number): LiveState {
     const l = this.live[id - 1];
     const mods: LiveState["mods"] = [];
+    const output: LiveState["output"] = [];
     for (const b of this.sim.buildings) {
-      const level = l.buildings[b.id] ?? 0;
-      if (level > 0) mods.push({ label: `${b.name} (level ${level})`, set: b.effects, scale: level });
+      const count = l.buildings[b.id] ?? 0;
+      if (!count) continue;
+      const scale = siteBenefit(count);
+      const label = `${b.name} ×${count}`;
+      mods.push({ label, set: b.effects, scale });
+      if (b.output) output.push({ label, share: b.output * scale });
     }
     if (l.treasury < 0) mods.push({ label: "In debt", set: this.sim.growth.debt });
     const paid = l.tributes.reduce((s, t) => s + t.amount, 0);
@@ -333,6 +348,7 @@ export class World {
       development: l.development,
       tribute: tributeIn - paid,
       mods,
+      output,
       stability: l.stability === undefined ? undefined : { value: l.stability, lines: stabilityLines(this, l, this.sheets[id - 1]) },
       stabilityEffect: stabilityEffect(this, l),
     };
@@ -491,7 +507,7 @@ export class World {
       l.treasury += s.stats.net.value / 12;
       l.population *= (1 + s.stats.growth.value) ** (1 / 12);
       const target = s.factors.development.value;
-      const speed = (g.developmentPerYear + g.perSchool * (l.buildings.school ?? 0)) / 12;
+      const speed = (g.developmentPerYear + g.perSchool * siteBenefit(l.buildings.school ?? 0)) / 12;
       l.development += Math.max(-speed, Math.min(speed, target - l.development));
       // Buildings finish.
       for (const b of l.building) b.monthsLeft--;
@@ -501,7 +517,7 @@ export class World {
         l.sites.push({ id: b.id, at: b.at });
         const spec = this.buildingSpec(b.id);
         stabilityEvent(this, id, "buildings", this.sim.stability.events.building);
-        if (id === mine) this.log("build", `${this.name(id)} finished a ${spec?.name ?? b.id} (level ${l.buildings[b.id]}).`, [id], b.at);
+        if (id === mine) this.log("build", `${this.name(id)} finished a ${spec?.name ?? b.id} (${l.buildings[b.id]} total).`, [id], b.at);
       }
       l.building = l.building.filter((x) => x.monthsLeft > 0);
       // Divisions train; tiny ones are broken up.
@@ -604,88 +620,98 @@ export class World {
     return this.sim.buildings.find((b) => b.id === id);
   }
 
-  /** What the next level of a building costs this nation now. */
-  buildCost(id: number, b: BuildingSpec): number {
-    const l = this.live[id - 1];
-    const level = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length;
-    return b.costYears * Math.max(0, this.sheets[id - 1].stats.income.value) * (1 + b.costGrowth * level);
+  /** Projects already under way continue if population falls below the current threshold. */
+  buildSlots(id: number): number {
+    return 1 + Math.floor(workforce(this.live[id - 1].population));
   }
 
-  /** Whether nation `id` can start the next level of `b` now ("" = yes, else why not). */
-  whyCantBuild(id: number, b: BuildingSpec): string {
+  /** Price at current revenues. Include earlier queued projects when quoting a new order. */
+  buildCost(id: number, b: BuildingSpec, queued = 0): number {
     const l = this.live[id - 1];
-    switch (this.buildBlock(id, b)) {
-      case "max":
-        return `${b.name} is already at the top level (${b.maxLevel}).`;
+    const count = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length + queued;
+    const revenue = Math.max(0, this.sheets[id - 1].stats.income.value);
+    return b.costYears * revenue * (1 + b.costGrowth * Math.sqrt(count)) / Math.sqrt(workforce(l.population));
+  }
+
+  whyCantBuild(id: number, b: BuildingSpec, queued = 0): string {
+    const l = this.live[id - 1];
+    switch (this.buildBlock(id, b, queued)) {
       case "coast":
         return `${b.name} needs a coast.`;
       case "busy":
-        return "It's already building two things; it waits for one to finish.";
+        return "All construction crews are busy.";
       case "money":
-        return `It can't afford it: it costs ${money(this.buildCost(id, b))} and the treasury has ${money(l.treasury)}.`;
+        return `The project costs ${money(this.buildCost(id, b, queued))} and the treasury has ${money(l.treasury)}.`;
       default:
         return "";
     }
   }
 
-  /** What stops a building now: "max" or "coast" (never), "busy" or "money" (later), or "" (nothing). */
-  buildBlock(id: number, b: BuildingSpec, queued = 0): "max" | "coast" | "busy" | "money" | "" {
+  buildBlock(id: number, b: BuildingSpec, queued = 0): "coast" | "busy" | "money" | "" {
     const l = this.live[id - 1];
-    const level = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length + queued;
-    if (level >= b.maxLevel) return "max";
     if (b.needs === "coast" && !this.land[id - 1]?.coastPixels) return "coast";
-    if (l.building.length >= 2) return "busy";
-    if (l.treasury < this.buildCost(id, b)) return "money";
+    if (l.building.length >= this.buildSlots(id)) return "busy";
+    if (l.treasury < this.buildCost(id, b, queued)) return "money";
     return "";
   }
 
   /**
    * Gives these pixels to nation `to` (conquest, a peace), with what's on them: each former owner
    * hands over the same share of its people as of its land, and the buildings standing there
-   * (and its treasury, if all its land is taken). Buildings still being built there are lost.
+   * (and its treasury, if all its land is taken). Paid projects keep their remaining construction time.
    */
   transferLand(pixels: readonly number[], to: number): void {
     const { territory, map } = this.opts;
+    const lt = this.live[to - 1];
+    if (!lt || !territory.holding(to)) return;
+    const taken = new Set(pixels);
     const kmFrom = new Map<number, number>();
-    for (const i of pixels) {
+    for (const i of taken) {
       const o = territory.owner[i];
       if (o && o !== to) kmFrom.set(o, (kmFrom.get(o) ?? 0) + territory.areas[(i / map.width) | 0]);
     }
     const before = new Map<number, number>();
     for (const o of kmFrom.keys()) before.set(o, territory.holding(o)?.area ?? 0);
     territory.transfer(pixels, to);
-    const taken = new Set(pixels);
-    const lt = this.live[to - 1];
     for (const [from, km] of kmFrom) {
       const lf = this.live[from - 1];
-      if (!lf || !lt) continue;
-      const share = Math.min(1, km / Math.max(1e-9, before.get(from) ?? 0));
+      if (!lf) continue;
+      const annexed = !territory.holding(from)?.pixels.length;
+      const share = annexed ? 1 : Math.min(1, km / Math.max(1e-9, before.get(from) ?? 0));
       const people = lf.population * share;
       lf.population -= people;
       lt.population += people;
       const keep: NationLive["sites"] = [];
+      const gained = new Map<string, number>();
       for (const site of lf.sites) {
         if (!taken.has(site.at)) {
           keep.push(site);
           continue;
         }
         lf.buildings[site.id] = Math.max(0, (lf.buildings[site.id] ?? 0) - 1);
-        const spec = this.buildingSpec(site.id);
-        if (spec && (lt.buildings[site.id] ?? 0) < spec.maxLevel) {
-          lt.buildings[site.id] = (lt.buildings[site.id] ?? 0) + 1;
-          lt.sites.push(site);
-        }
+        lt.buildings[site.id] = (lt.buildings[site.id] ?? 0) + 1;
+        lt.sites.push(site);
+        gained.set(site.id, (gained.get(site.id) ?? 0) + 1);
       }
       lf.sites = keep;
+      const projects = lf.building.filter((b) => taken.has(b.at));
+      lt.building.push(...projects);
       lf.building = lf.building.filter((b) => !taken.has(b.at));
+      if ((gained.size || projects.length) && (from === this.mineId || to === this.mineId)) {
+        const items = [...gained].map(([key, n]) => `${this.buildingSpec(key)?.name ?? key} ×${n}`);
+        if (projects.length) items.push(`${projects.length} under construction`);
+        this.log("build", `${this.name(to)} took ${items.join(", ")} from ${this.name(from)}.`, [to, from], pixels[0]);
+      }
       // All of it taken: its treasury goes too.
-      if (share >= 0.999 && lf.treasury > 0) {
+      if (annexed && lf.treasury > 0) {
         lt.treasury += lf.treasury;
         lf.treasury = 0;
       }
       this.dirty.add(from);
     }
     this.dirty.add(to);
+    this.landDirty = true;
+    if (kmFrom.has(this.mineId) || to === this.mineId) this.landUrgent = true;
   }
 
   /**
@@ -712,13 +738,14 @@ export class World {
     }
     while (l.buildQueue?.length) {
       const b = this.buildingSpec(l.buildQueue[0]);
-      const block = b ? this.buildBlock(id, b) : "max";
-      if (block === "max" || block === "coast") {
-        l.buildQueue.shift(); // can never be built: drop it
+      const block = b && this.buildBlock(id, b);
+      if (!b || block === "coast") {
+        l.buildQueue.shift();
+        if (id === this.mineId) this.influence = Math.min(this.sim.influence.max, this.influence + this.sim.influence.costs.build);
         continue;
       }
       if (block) break; // busy or short of money: wait
-      this.startBuilding(id, b!);
+      this.startBuilding(id, b);
       l.buildQueue.shift();
     }
   }
@@ -745,7 +772,7 @@ export class World {
       : `${waiting} ordered: up to ${this.sim.army.queuePerMonth} are raised each month.`;
   }
 
-  /** Starts building the next level of `b` (pays for it now). Assumes whyCantBuild said yes. */
+  /** Starts building a new site of `b` (pays for it now). Assumes whyCantBuild said yes. */
   startBuilding(id: number, b: BuildingSpec): void {
     const l = this.live[id - 1];
     l.treasury -= this.buildCost(id, b);
@@ -776,7 +803,7 @@ export class World {
     return "";
   }
 
-  /** Push your nation to build the next level of a building. */
+  /** Ask for an additional building. */
   pushBuild(buildingId: string): Decision {
     const id = this.mineId;
     const b = this.buildingSpec(buildingId);
@@ -784,17 +811,13 @@ export class World {
     const l = this.live[id - 1];
     const queued = (l.buildQueue ?? []).filter((x) => x === b.id).length;
     const block = this.buildBlock(id, b, queued);
-    if (block === "max" || block === "coast") {
-      const now = this.buildBlock(id, b);
-      const why = now === "max" || now === "coast" ? this.whyCantBuild(id, b) : `${b.name} would pass the top level (${b.maxLevel}), counting the ones in the queue.`;
-      return { ok: false, reason: `Refused: ${why.charAt(0).toLowerCase()}${why.slice(1)}` };
-    }
+    if (block === "coast") return { ok: false, reason: this.whyCantBuild(id, b) };
     const unpaid = this.pay("build");
     if (unpaid) return { ok: false, reason: unpaid };
-    // Can't start yet (short of money, or already building two things): it goes in the queue.
+    // Can't start yet (short of money, or no crew available): it goes in the queue.
     if (block || l.buildQueue?.length) {
       (l.buildQueue ??= []).push(b.id);
-      const why = block === "busy" ? "it's building two things" : block === "money" ? `it needs ${money(this.buildCost(id, b))}` : "others are ahead of it";
+      const why = block === "busy" ? "all crews are busy" : block === "money" ? `it needs ${money(this.buildCost(id, b, queued))}` : "others are ahead of it";
       return { ok: true, reason: `Ordered: a ${b.name} is in the queue (number ${l.buildQueue.length}); it starts as soon as it can (now ${why}).` };
     }
     const cost = this.buildCost(id, b);

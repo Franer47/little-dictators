@@ -294,7 +294,7 @@ rivers change food, defence, trade and ships. Money is in today's US dollars.
 | | **Army** | Soldiers under arms in peacetime | Manpower × share kept under arms, but never more than army budget × income ÷ cost per soldier ("pay-capped") |
 | | **Quality** | How good each soldier is (0–100, 50 = ordinary) | Government, ideology, history (veterans, long peace), wealth, iron and horses |
 | | **Aggression** | How likely it is to start wars (0–100) | The nation chart's left–right position, ideology, history, traits like Seeks revenge or Has insane conquering ambitions |
-| Economy | **GDP** | Everything its people make in a year | Population × wealth per person |
+| Economy | **GDP** | Everything its people make in a year | Population × wealth per person, plus output from farms, markets, workshops and ports |
 | | **Income** | Taxes the state collects each year | GDP × tax rate (about 5%; government, stability, popularity, wealth) |
 | | **Upkeep** | What it spends each year | Army × cost per soldier, plus the court and officials (a share of income) |
 | | **Net** | What's left each year | Income − upkeep |
@@ -340,7 +340,7 @@ part. The roll's part fades over the first decade or two, and stability's effect
 of the sheet start at 40% of their strength and grow to full over the same years.
 
 The breakdown says what's going on, e.g. "Now 55, heading for 62 (rising) · Economy growing
-+5.0 · Well fed +3.0 · Lost a war −6.7 · Starting roll (fading) +3.1 · Temple (level 1) +4".
++5.0 · Well fed +3.0 · Lost a war −6.7 · Starting roll (fading) +3.1 · Temple ×1 +4".
 All the weights and speeds are in `"stability"` in `public/data/eras/1500-sim.json`.
 
 In a test run on a filled world, the median stability stayed around 60–65. The bottom and top
@@ -450,12 +450,18 @@ your nation is stable and its ruler is liked. Every push can be refused, with th
 
 The menu on the left:
 
-- **Build**: eight buildings (Farm, Market, Workshop, Fort, Barracks, Port, School,
-  Temple), each with 5 levels. A level costs a year of income for level 1, two years for
-  level 2 and so on, takes months to build, and gives stats (e.g. Farm +8% farming and +3%
-  birth rate per level). Pushing a building costs ✦6. Two can be built at once; if your
-  nation is busy or short of money, the building goes into a **queue** and starts by itself
-  later (**Clear** cancels the queue and gives the influence back).
+- **Build** adds individual farms, markets, workshops, forts, barracks, ports, schools
+  and temples. The first five sites of each kind give their full bonuses. After that the
+  total bonus grows more slowly, by the natural logarithm of one plus the extra count.
+  There is no nationwide limit. The panel shows the next project's marginal bonus before
+  stat limits, including earlier orders of the same kind. For example, a sixth workshop
+  adds another 4.16% of base GDP, taking the total from 30% to about 34.16%.
+  Hover GDP for the contributions to annual production.
+  Everyone starts with at least two construction crews. Larger populations support
+  additional crews at 1M, 3M, 7M, 15M and so on. The project price depends on revenue,
+  workforce and the square root of the number already completed or underway.
+  Each order costs ✦6. Orders wait in a **queue** for money and a free crew and take
+  priority over automatic building. **Clear** refunds influence for orders still waiting.
 - **Army**: your armies, their fronts and stances (take command of any of them), the
   reserve, and orders for 1, 5, 25 or 100 new divisions (✦1 each) into a queue that's raised a
   few a month. New soldiers train for six months in the reserve first.
@@ -479,7 +485,7 @@ snow twice, rivers three times, landing across the sea twice), your **Defend** p
 land twice as hard to take, and your **War goal** paint is taken first. A nation fighting on
 several fronts splits its armies between them. Conquered land is yours at once, **with what's
 on it**: the same share of the loser's people as of its land, and the buildings standing there
-(buildings still being built there are lost). Take all of a nation's land and you get its
+including projects under construction, which keep their progress. Take all of a nation's land and you get its
 treasury too.
 
 Computer nations make peace when one side is clearly winning (score 50) or after four years.

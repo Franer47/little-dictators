@@ -338,6 +338,13 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   that foreign armies can't enter without war/alliance/access, and digging canals.
 - Forest biomes tried (PR #3) and dropped. The terrain list stays short.
 
+### Changed
+- You can build past five sites of each kind. Later sites give smaller bonuses.
+  Growing nations can run more projects at once, and your orders come first.
+  Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
+- Conquest transfers every building and unfinished project on the captured land.
+  World news lists the sites you gained or lost.
+
 ## 2026-10-19
 
 ### Added

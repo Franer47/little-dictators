@@ -1,0 +1,104 @@
+// Run with npx tsx scripts/test-construction.ts. A tiny two-state world uses production
+// stat rules, construction, territory transfers, monthly ticks and the actual save format.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import type { Nation } from "../src/game/nation.ts";
+import { parseStatsData } from "../src/game/stats.ts";
+import { Territory } from "../src/game/territory.ts";
+import { GameMap } from "../src/map/gameMap.ts";
+import { Terrain } from "../src/map/terrain.ts";
+import { parseSimData } from "../src/sim/simData.ts";
+import { siteBenefit, World } from "../src/sim/world.ts";
+
+const data = (name: string) => JSON.parse(readFileSync(new URL(`../public/${name}.json`, import.meta.url), "utf8"));
+
+function scenario() {
+  const map = new GameMap({ ...data("maps/earth"), width: 6, height: 2, wrapX: false },
+    new Uint8Array(12).fill(Terrain.Plains), new Int16Array(12));
+  const territory = new Territory(map, data("data/placement").growth);
+  territory.areas.fill(2_000);
+  territory.restore(Uint16Array.from([1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 2, 2]), [0, 5].map(x => ({
+    start: [x, 0], rolledArea: 12_000, targetArea: 12_000,
+  })));
+  const wheels = { ...data("data/eras/1500"), numberSuffixes: data("data/wheels").numberSuffixes };
+  const stats = parseStatsData(data("data/eras/1500-stats"), wheels, "test");
+  const sim = parseSimData(data("data/eras/1500-sim"));
+  const nations = ["West", "East"].map((name, i) => ({
+    nation: {
+      name,
+      results: {
+        land: { estimate: { value: 12_000 } },
+        density: { estimate: { value: 200_000 } },
+        wealth: { estimate: { value: 300_000_000 } },
+      },
+      record: { spins: [], seed: i, chart: { x: 0, y: 0 } },
+    } as unknown as Nation, color: "#aaaaaa", mine: !i,
+  }));
+  const w = new World({ map, territory, nations, stats, sim, seed: 123 });
+  w.recompute();
+  for (const country of w.live) country.thinkMonth = 0;
+  return w;
+}
+
+test("a sixth workshop is retained, increases output per person and survives a save", () => {
+  const w = scenario();
+  const [west, east] = w.live;
+  west.sites = [0, 1, 2, 6, 7].map(at => ({ id: "workshop", at }));
+  west.buildings.workshop = 5;
+  east.sites = [{ id: "workshop", at: 3 }, { id: "farm", at: 4 }];
+  east.buildings = { workshop: 1, farm: 1 };
+  east.building = [{ id: "school", at: 3, monthsLeft: 1 }];
+  w.recompute();
+  const people = west.population + east.population;
+  const before = w.sheets[0].stats.gdp.value / west.population;
+  const income = w.sheets[0].stats.income.value;
+  w.transferLand([3], 1);
+  w.markChanged([3]);
+  w.recompute();
+  assert.equal(west.buildings.workshop, 6);
+  assert.equal(west.sites.length, 6);
+  assert.equal(east.buildings.workshop, 0);
+  assert.deepEqual(east.sites, [{ id: "farm", at: 4 }]);
+  assert.equal(east.building.length, 0);
+  assert.equal(west.building[0].monthsLeft, 1);
+  assert.equal(west.population + east.population, people);
+  assert.ok(w.sheets[0].stats.gdp.value / west.population > before);
+  assert.ok(w.sheets[0].stats.income.value > income);
+  assert.ok(w.events.some(event => event.text.includes("Workshop ×1")));
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.equal(restored.sheets[0].stats.gdp.value, w.sheets[0].stats.gdp.value);
+  restored.tick();
+  assert.equal(restored.live[0].buildings.school, 1);
+  restored.transferLand([3], 2);
+  assert.equal(restored.live[0].buildings.workshop, 5);
+  assert.equal(restored.live[1].buildings.school, 1);
+  assert.equal(restored.live[1].buildings.workshop, 1);
+});
+
+test("orders can pass five and wait for a free crew, with rising prices and diminishing bonuses", () => {
+  const w = scenario();
+  const west = w.live[0];
+  const farm = w.buildingSpec("farm")!;
+  west.buildings.farm = 5;
+  west.sites = [0, 1, 2, 6, 7].map(at => ({ id: "farm", at }));
+  west.treasury = 1e9;
+  const price = w.buildCost(1, farm);
+  assert.equal(w.buildSlots(1), 2);
+  assert.equal(w.pushBuild("port").ok, false);
+  for (let i = 0; i < 3; i++) assert.equal(w.pushBuild("farm").ok, true);
+  assert.equal(west.building.length, 2);
+  assert.deepEqual(west.buildQueue, ["farm"]);
+  assert.ok(w.buildCost(1, farm) > price);
+  for (let i = 0; i < farm.months; i++) w.tick();
+  assert.equal(west.buildings.farm, 7);
+  assert.equal(west.building.length, 1);
+  assert.deepEqual(west.buildQueue, []);
+  west.population = 3_000_000;
+  assert.equal(w.buildSlots(1), 4);
+  for (const n of [5, 10, 100, 300]) {
+    assert.ok(siteBenefit(n + 1) > siteBenefit(n));
+    assert.ok(siteBenefit(n + 1) - siteBenefit(n) < siteBenefit(n) - siteBenefit(n - 1));
+  }
+});

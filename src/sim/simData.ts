@@ -16,11 +16,10 @@ export interface BuildingSpec {
   costYears: number;
   costGrowth: number;
   months: number;
-  maxLevel: number;
+  /** Extra annual output as a share of base GDP per effective site. */
+  output: number;
   needs?: "coast";
   effects: ModSet;
-  /** The effects as written in the file, e.g. { food: "+8%" }, for showing. */
-  effectText: Record<string, string>;
 }
 
 export interface SimData {
@@ -216,10 +215,9 @@ export function parseSimData(raw: unknown): SimData {
       costYears: num("costYears"),
       costGrowth: num("costGrowth"),
       months: num("months", 1),
-      maxLevel: num("maxLevel", 1),
+      output: spec.output === undefined ? 0 : num("output"),
       needs: spec.needs as "coast" | undefined,
       effects: readModSet(spec.effects, `${where}.effects`),
-      effectText: Object.fromEntries(Object.entries(spec.effects as Record<string, unknown>).filter(([k]) => k !== "about").map(([k, v]) => [k, String(v)])),
     });
   }
   if (!buildings.length) fail(`"buildings" needs at least one building`);

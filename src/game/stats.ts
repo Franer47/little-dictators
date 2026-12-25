@@ -596,7 +596,9 @@ export interface LiveState {
   development?: number;
   /** Money received (+) or paid (−) every year in tribute. */
   tribute?: number;
-  /** Extra modifiers, e.g. buildings ("Farm (level 2)") or being in debt. */
+  /** Production from completed sites as shares of base GDP. */
+  output?: { label: string; share: number }[];
+  /** Extra modifiers, e.g. farms or being in debt. */
   mods?: { label: string; set: ModSet; scale?: number }[];
   /** Stability now, as the running game works it out (src/sim/stability.ts), with its why lines. Default: the rolled value. */
   stability?: { value: number; lines: string[] };
@@ -714,7 +716,9 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
   const perPerson = rolledPeople > 0 ? gdpRolled / rolledPeople : 0;
 
   const population = live.population ?? density * land.km;
-  const gdp = population * perPerson;
+  const production = live.output ?? [];
+  const baseGDP = population * perPerson;
+  const gdp = baseGDP * (1 + production.reduce((sum, item) => sum + item.share, 0));
   const income = gdp * f("taxRate");
   const manpower = population * f("recruitRate");
   const wanted = manpower * f("armyShare");
@@ -771,7 +775,10 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
       `${density < 10 ? density.toFixed(1) : Math.round(density)} people/km² × ${kmText(land.km)} km² of land`,
       ...(Math.abs(land.km - rolledKm) > rolledKm * 0.005 ? [`(Rolled ${kmText(rolledKm)} km² and ~${people(rolledPeople)} people; it got ${kmText(land.km)} km²)`] : []),
     ]),
-    gdp: stat("gdp", gdp, money(gdp), [`Population ${people(population)} × $${withCommas(perPerson)} per person`]),
+    gdp: stat("gdp", gdp, money(gdp), [
+      `Population ${people(population)} × $${withCommas(perPerson)} per person = ${money(baseGDP)}`,
+      ...production.map(({ label, share }) => `${label} +${pctText(share)} of base GDP (+${money(baseGDP * share)})`),
+    ]),
     income: stat("income", income, `${money(income)}/yr`, [`GDP ${money(gdp)} × tax rate ${pctText(f("taxRate"))}`, ...indent("taxRate")]),
     manpower: stat("manpower", manpower, people(manpower), [`Population ${people(population)} × recruit rate ${pctText(f("recruitRate"))}`, ...indent("recruitRate")]),
     army: stat(

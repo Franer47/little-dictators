@@ -34,19 +34,19 @@
   },
 
   "buildings": {
-    "about": "Each building has levels 1..maxLevel. A level costs 'costYears' × the nation's yearly income, × (1 + 'costGrowth' × levels it already has), so level 1 costs a year's income and level 5 five years', and takes 'months' to build. 'effects' are per level. 'needs': 'coast' = only nations with a coast can build it.",
-    "farm": { "name": "Farm", "icon": "wheat", "about": "Fields, mills and granaries.", "costYears": 1, "costGrowth": 1, "months": 8, "maxLevel": 5, "effects": { "food": "+8%", "growthRate": "+3%" } },
-    "market": { "name": "Market", "icon": "scales", "about": "Market squares, fairs and toll roads.", "costYears": 1, "costGrowth": 1, "months": 9, "maxLevel": 5, "effects": { "trade": "+6", "taxRate": "+4%" } },
-    "workshop": { "name": "Workshop", "icon": "coin", "about": "Smithies, looms and mills: the factories of 1500.", "costYears": 1, "costGrowth": 1, "months": 12, "maxLevel": 5, "effects": { "taxRate": "+6%", "development": "+2", "trade": "+2" } },
-    "fort": { "name": "Fort", "icon": "shield", "about": "Walls, towers and garrisons.", "costYears": 1, "costGrowth": 1, "months": 12, "maxLevel": 5, "effects": { "defence": "+8", "stability": "+1" } },
-    "barracks": { "name": "Barracks", "icon": "swords", "about": "Drill yards and armouries.", "costYears": 1, "costGrowth": 1, "months": 9, "maxLevel": 5, "effects": { "recruitRate": "+10%", "armyQuality": "+3" } },
-    "port": { "name": "Port", "icon": "anchor", "about": "Harbours, docks and shipyards.", "costYears": 1, "costGrowth": 1, "months": 12, "maxLevel": 5, "needs": "coast", "effects": { "naval": "+8", "trade": "+5" } },
-    "school": { "name": "School", "icon": "book", "about": "Church schools, academies and printing shops.", "costYears": 1, "costGrowth": 1, "months": 12, "maxLevel": 5, "effects": { "development": "+3" } },
-    "temple": { "name": "Temple", "icon": "columns", "about": "Churches, mosques and shrines.", "costYears": 1, "costGrowth": 1, "months": 10, "maxLevel": 5, "effects": { "stability": "+4", "popularity": "+3" } }
+    "about": "Each project adds one site. The first five sites of each kind give full benefits, then bonuses grow logarithmically. 'output' is extra GDP as a share of base output. The price in years of revenue grows with the square root of the same kind already built or underway. Larger workforces can run more projects at a lower share of revenue. Ports require a coast.",
+    "farm": { "name": "Farm", "icon": "wheat", "about": "Fields, mills and granaries.", "costYears": 0.28, "costGrowth": 0.45, "months": 8, "output": 0.01, "effects": { "food": "+8%", "growthRate": "+3%" } },
+    "market": { "name": "Market", "icon": "scales", "about": "Market squares, fairs and toll roads.", "costYears": 0.38, "costGrowth": 0.45, "months": 9, "output": 0.025, "effects": { "trade": "+6", "taxRate": "+4%" } },
+    "workshop": { "name": "Workshop", "icon": "coin", "about": "Smithies, looms and mills: the factories of 1500.", "costYears": 0.48, "costGrowth": 0.45, "months": 12, "output": 0.06, "effects": { "taxRate": "+6%", "development": "+2", "trade": "+2" } },
+    "fort": { "name": "Fort", "icon": "shield", "about": "Walls, towers and garrisons.", "costYears": 0.46, "costGrowth": 0.45, "months": 12, "effects": { "defence": "+8", "stability": "+1" } },
+    "barracks": { "name": "Barracks", "icon": "swords", "about": "Drill yards and armouries.", "costYears": 0.36, "costGrowth": 0.45, "months": 9, "effects": { "recruitRate": "+10%", "armyQuality": "+3" } },
+    "port": { "name": "Port", "icon": "anchor", "about": "Harbours, docks and shipyards.", "costYears": 0.5, "costGrowth": 0.45, "months": 12, "output": 0.02, "needs": "coast", "effects": { "naval": "+8", "trade": "+5" } },
+    "school": { "name": "School", "icon": "book", "about": "Church schools, academies and printing shops.", "costYears": 0.4, "costGrowth": 0.45, "months": 12, "effects": { "development": "+3" } },
+    "temple": { "name": "Temple", "icon": "columns", "about": "Churches, mosques and shrines.", "costYears": 0.34, "costGrowth": 0.45, "months": 10, "effects": { "stability": "+4", "popularity": "+3" } }
   },
 
   "growth": {
-    "about": "Development moves toward what the nation's stats aim for by 'developmentPerYear' points a year, plus 'perSchool' for each school level. A nation in debt (treasury below zero) gets 'debt' modifiers (its stability suffers through 'stability' below).",
+    "about": "Development moves toward what the nation's stats aim for by 'developmentPerYear' points a year, plus 'perSchool' for each effective school site. A nation in debt (treasury below zero) gets 'debt' modifiers (its stability suffers through 'stability' below).",
     "developmentPerYear": 1,
     "perSchool": 0.4,
     "debt": { "popularity": "-5" }

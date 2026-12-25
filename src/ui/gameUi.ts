@@ -7,7 +7,7 @@
 import "./gamePanels.css";
 import type { PlacementPreview } from "../render/mapRenderer.ts";
 import type { BrushId, BuildingSpec } from "../sim/simData.ts";
-import { money, type Decision, type GameEvent, type TickResult, type War, type World } from "../sim/world.ts";
+import { money, siteBenefit, type Decision, type GameEvent, type TickResult, type War, type World } from "../sim/world.ts";
 import { describeTerms, peaceTerms } from "../sim/war.ts";
 import { badge, icon, scoreColor } from "./icons.ts";
 import { escapeHtml } from "./uiBits.ts";
@@ -251,7 +251,7 @@ export class GameUi {
     const header = (title: string, kicker: string): string =>
       `<header><div><span class="gp-kicker">${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2></div><button type="button" class="gp-close" data-act="close" title="Close (Esc)">×</button></header>`;
     const influence = `<div class="gp-influence" title="Influence: what you spend to push your nation. You earn more each month when it's stable and likes its ruler.">${icon("star")} <b>${Math.floor(w.influence)}</b> influence</div>`;
-    if (this.panel === "build") this.box.innerHTML = header("Build", "Push your nation") + influence + msg + this.buildHtml(w);
+    if (this.panel === "build") this.box.innerHTML = header("Construction", "National works") + influence + msg + this.buildHtml(w);
     else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
@@ -263,31 +263,50 @@ export class GameUi {
     const cost = w.sim.influence.costs.build;
     const rows = w.sim.buildings
       .map((b: BuildingSpec) => {
-        const level = l.buildings[b.id] ?? 0;
+        const count = l.buildings[b.id] ?? 0;
         const going = l.building.filter((x) => x.id === b.id);
         const queued = (l.buildQueue ?? []).filter((x) => x === b.id).length;
         const block = w.buildBlock(id, b, queued);
-        const never = block === "max" || block === "coast";
-        const why = never ? (queued ? `${b.name} reaches the top level (${b.maxLevel}) with the ones in the queue.` : w.whyCantBuild(id, b)) : block ? `${w.whyCantBuild(id, b)} Ordering it puts it in the queue.` : "";
-        const dots = Array.from({ length: b.maxLevel }, (_, k) => `<i class="${k < level ? "on" : k < level + going.length + queued ? "going" : ""}"></i>`).join("");
-        const effects = Object.entries(b.effectText)
-          .map(([f, v]) => `${v} ${w.opts.stats.factors[f as keyof typeof w.opts.stats.factors]?.name.toLowerCase() ?? f}`)
-          .join(", ");
-        const status = [going.length ? `Building… ${going[0].monthsLeft} months left` : "", queued ? `${queued} in the queue` : ""].filter(Boolean).join(" · ");
-        return `<div class="gp-building${never ? " blocked" : ""}">
+        const unavailable = block === "coast";
+        const why = w.whyCantBuild(id, b, queued);
+        const committed = count + going.length + queued;
+        const gain = siteBenefit(committed + 1) - siteBenefit(committed);
+        const signed = (amount: number): string => {
+          const value = amount * gain;
+          return (value < 0 ? "−" : "+") + Number(Math.abs(value).toPrecision(2));
+        };
+        const effects = Object.entries(b.effects).map(([f, mod]) => {
+          const label = w.opts.stats.factors[f as keyof typeof w.opts.stats.factors].name.toLowerCase();
+          const value = mod.kind === "mult" ? `×${Number((1 + (mod.amount - 1) * gain).toPrecision(3))}`
+            : mod.kind === "pct" ? signed(mod.amount * 100) + "%" : signed(mod.amount);
+          return `${value} ${label}`;
+        });
+        if (b.output) effects.unshift(`${signed(b.output * 100)}% base GDP`);
+        const status = [
+          going.length ? `${going.length} underway · next in ${Math.min(...going.map((x) => x.monthsLeft))} mo` : "",
+          queued ? `${queued} queued` : "",
+        ].filter(Boolean).join(" · ");
+        const queue = block || l.buildQueue?.length;
+        const hint = why || (queue ? "Earlier orders go first." : b.about);
+        return `<div class="gp-building${unavailable ? " blocked" : ""}">
           ${badge(b.icon, "#e6c25a")}
-          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-dots">${dots}</span></div>
-            <div class="gp-b-eff">${escapeHtml(effects)} per level</div>
-            <div class="gp-b-cost">${money(w.buildCost(id, b))} · ${b.months} months ${status ? `<span class="gp-going">${status}</span>` : ""}</div></div>
-          <button type="button" class="gp-btn" data-build="${b.id}" title="${escapeHtml(why || `Push your nation to build it (costs ${cost} influence)`)}">${block && !never ? "Queue" : "Build"} <small>✦${cost}</small></button>
+          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-count">×${count}</span></div>
+            <div class="gp-b-eff">Next · ${escapeHtml(effects.join(", "))}</div>
+            <div class="gp-b-cost">${money(w.buildCost(id, b, queued))} · ${b.months} months</div>
+            ${status ? `<div class="gp-going">${status}</div>` : ""}</div>
+          <button type="button" class="gp-btn" data-build="${b.id}" title="${escapeHtml(hint)}" ${unavailable ? "disabled" : ""}>${unavailable ? "No coast" : `${queue ? "Queue" : "Build"} <small>✦${cost}</small>`}</button>
         </div>`;
       })
       .join("");
     const waiting = l.buildQueue ?? [];
     const queue = waiting.length
-      ? `<div class="gp-queue"><span>Queue: ${waiting.map((x, i) => `${i + 1}. ${escapeHtml(w.buildingSpec(x)?.name ?? x)}`).join(", ")}. They start by themselves when there's money and a free builder.</span><button type="button" class="gp-btn" data-clearbuild="1" title="Cancel the waiting buildings (the influence comes back)">Clear</button></div>`
+      ? `<div class="gp-queue"><span>Queue: ${waiting.map((x, i) => `${i + 1}. ${escapeHtml(w.buildingSpec(x)?.name ?? x)}`).join(", ")}. Projects start when funding and crews are available.</span><button type="button" class="gp-btn" data-clearbuild="1" title="Cancel the waiting buildings (the influence comes back)">Clear</button></div>`
       : "";
-    return `<p class="gp-hint">Treasury ${escapeHtml(s.stats.treasury.text)} · income ${escapeHtml(s.stats.income.text)}. Two things can be built at once; order more and they wait in the queue. Your nation also builds what it thinks it needs, once a year.</p>${queue}${rows}`;
+    return `<div class="gp-works">
+      <span>Sites <b>${l.sites.length}</b></span><span>Crews busy <b>${l.building.length}/${w.buildSlots(id)}</b></span>
+      <span>Treasury <b>${escapeHtml(s.stats.treasury.text)}</b></span>
+    </div>
+    <p class="gp-hint">Your orders take priority. Prices update with revenue. After five sites of a kind, each adds a smaller bonus. Stat limits still apply.</p>${queue}${rows}`;
   }
 
   private warsHtml(w: World): string {
