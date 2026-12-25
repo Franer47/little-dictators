@@ -34,6 +34,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 - The new brass wheel has a compass rose and an engraved rim. The review card
   gives each nation three rerolls, even after Spin the rest. A reroll replaces
   a whole category and recalculates linked results. Name changes remain free.
+- Pick Earth or generate new continents in the campaign atlas. The globe
+  preview follows the seed, and saved games keep their original geography.
 - **A detailed test map:** "Earth (detailed, slow)" on the start screen, 6000 pixels wide (9×
   the pixels of the main map), so small countries get real shapes instead of a handful of
   squares. Built with the same rules from finer data: elevation every 2 arc-minutes and the

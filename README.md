@@ -20,9 +20,17 @@ npm install      # once, downloads the tools
 npm run dev      # starts the game at http://localhost:5173
 ```
 
-The game opens on a start screen (alpha): pick a map and press **Start** (or Enter, or
-double-click a map). To pick another map, reload the page. Then you create your nation on
-the wheel (below) while the map loads in the background.
+Pick a map in the campaign atlas and press **Start**, or double-click the map.
+All three Earth sizes share the small Earth preview. Choose **New continents**
+to generate a 1500 × 833 world with its own coastlines, mountain ranges and
+rivers. **Shuffle** changes the numeric seed. Reuse it to play on the same
+geography with different nations. Continue restores that geography from the
+versioned map ID in the save.
+
+For reproducible testing, `?map=atlas&seed=123` seeds both terrain and rolls.
+Use `?map=atlas1-123` to fix just the world. The terrain generator lives in
+`src/map/atlas.ts`. When changing its output, allocate a new generator version
+and retain the earlier version to keep saved borders on the right land.
 
 ## Creating a nation: the wheel (beta)
 

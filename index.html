@@ -10,11 +10,24 @@
     <canvas id="map"></canvas>
     <div id="start-menu" hidden>
       <div class="panel">
-        <h1>Little Dictators</h1>
-        <div class="version">alpha</div>
-        <div class="label">Map</div>
-        <div class="map-list"></div>
-        <button class="start">Start</button>
+        <section class="frontispiece">
+          <div class="period">1444 <span>✦</span> 1836</div>
+          <h1>Little Dictators</h1>
+          <canvas class="hemispheres" width="1680" height="880" aria-label="Preview of the selected world"></canvas>
+          <div class="caption">Earth</div>
+          <p>17 founding draws <span>◆</span> 3 rerolls</p>
+        </section>
+        <section class="atlas-picker">
+          <div class="eyebrow">Campaign atlas</div>
+          <h2>Choose a world</h2>
+          <div class="map-list"></div>
+          <div class="atlas-seed" hidden>
+            <label for="seed">World seed</label>
+            <input id="seed" type="number" min="0" max="4294967295" required />
+            <button type="button" class="shuffle" title="Generate another world">Shuffle</button>
+          </div>
+          <button class="start">Start</button>
+        </section>
       </div>
       <div class="loading-note">Loading map…</div>
     </div>

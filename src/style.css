@@ -104,14 +104,25 @@ body {
   font-size: 12px;
 }
 
-/* Start screen */
+/* The opening atlas */
 #start-menu {
   position: fixed;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(circle at 50% 40%, #2a4a74, #10203a);
+  display: grid;
+  overflow: auto;
+  padding: 28px;
+  background:
+    repeating-linear-gradient(120deg, #f7d49904 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 35% 46%, #184345, #0b262c 44%, #060f15);
+}
+
+#start-menu::before {
+  content: "";
+  position: fixed;
+  inset: 12px;
+  border: 1px solid #cfa66969;
+  box-shadow: inset 0 0 0 4px #0c171a, inset 0 0 0 5px #d1b07e30;
+  pointer-events: none;
 }
 
 #start-menu[hidden] {
@@ -119,62 +130,125 @@ body {
 }
 
 #start-menu .panel {
-  width: min(360px, calc(100vw - 32px));
-  padding: 28px 28px 24px;
-  background: rgba(26, 22, 17, 0.88);
-  border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  width: min(1310px, 95%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(345px, 31vw, 405px);
+  gap: 5vw;
+  align-items: center;
+}
+
+.frontispiece {
   text-align: center;
 }
 
-#start-menu h1 {
+#start-menu h1,
+#start-menu h2 {
   margin: 0;
-  font-size: 28px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-family: var(--title-font);
+  text-shadow: 0 3px 12px #061115;
 }
 
-#start-menu .version {
-  margin-bottom: 22px;
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  opacity: 0.55;
+#start-menu h1 {
+  font-size: clamp(30px, 4.65vw, 72px);
+  line-height: 1.2;
+  letter-spacing: .02em;
+  color: #f9eccb;
 }
 
-#start-menu .label {
-  margin-bottom: 8px;
-  text-align: left;
-  font-size: 13px;
-  opacity: 0.7;
+#start-menu h2 {
+  font-size: clamp(23px, 2vw, 30px);
+  margin: 4px 0 18px;
+}
+
+.frontispiece .period,
+.frontispiece .caption {
+  font: 700 17px var(--title-font);
+  color: var(--gold-soft);
+  letter-spacing: .22em;
+}
+
+.frontispiece .period {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 10px;
+}
+
+.frontispiece .period::before,
+.frontispiece .period::after {
+  content: "";
+  height: 1px;
+  width: 16%;
+  background: linear-gradient(90deg, transparent, #d9bf7cab);
+}
+
+.frontispiece .period::after { transform: scaleX(-1); }
+.frontispiece .period span { font-size: 25px; }
+
+.hemispheres {
+  display: block;
+  width: min(100%, 91vh);
+  margin: 2vh auto;
+  filter: drop-shadow(0 12px 16px #0005);
+}
+
+.frontispiece p {
+  margin: 8px 0 0;
+  color: #aac1ba;
+  font-size: 14px;
+}
+
+.frontispiece p span {
+  color: var(--gold);
+  font-size: 9px;
+  margin: 0 9px;
+  vertical-align: middle;
+}
+
+.atlas-picker {
+  padding: clamp(22px, 2vw, 32px);
+  border: 1px solid #d9b876a1;
+  background: linear-gradient(155deg, #18343a, #0b191f);
+  border-radius: 5px;
+  box-shadow: var(--frame), 0 22px 44px #03101470;
+}
+
+.atlas-picker .eyebrow {
+  text-transform: uppercase;
+  letter-spacing: .24em;
+  font-weight: 700;
+  font-size: 11px;
+  color: var(--gold-soft);
 }
 
 #start-menu .map-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 22px;
+  display: grid;
+  gap: 7px;
+  margin-bottom: 18px;
 }
 
 .map-option {
   display: grid;
   grid-template-columns: auto 1fr auto;
   column-gap: 10px;
+  row-gap: 3px;
   align-items: center;
-  padding: 10px 12px;
+  padding: 11px;
   text-align: left;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
+  border: 1px solid #e3d0a334;
+  border-radius: 3px;
   cursor: pointer;
+  background: #06101340;
 }
 
-.map-option:hover {
-  background: rgba(255, 255, 255, 0.05);
-}
+.map-option:hover { background: #ffffff0d; }
 
 .map-option:has(input:checked) {
   border-color: var(--gold);
-  background: rgba(212, 176, 98, 0.12);
+  color: var(--gold-bright);
+  background: #c19b4f1f;
 }
 
 .map-option input {
@@ -183,62 +257,80 @@ body {
   accent-color: var(--gold);
 }
 
-.map-option .name {
-  font-weight: 600;
-}
+.map-option .name { font-weight: 600; font-size: 15px; }
 
-.map-option .size {
-  font-size: 12px;
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-}
-
+.map-option .size,
 .map-option .note {
-  grid-column: 2 / span 2;
   font-size: 12px;
-  opacity: 0.55;
+  color: #a8beba;
 }
+
+.map-option .note { grid-column: 2 / span 2; }
+
+.atlas-seed:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.atlas-seed input,
+.atlas-seed button {
+  border: 1px solid #d4b0627a;
+  border-radius: 3px;
+  background: #07161e;
+  color: var(--ink);
+  padding: 7px;
+}
+
+.atlas-seed input {
+  min-width: 0;
+  flex: 1;
+}
+
+.atlas-seed button { color: var(--gold-soft); cursor: pointer; }
 
 #start-menu .start {
   width: 100%;
-  padding: 10px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  color: #10203a;
-  background: var(--gold);
-  border: none;
-  border-radius: 8px;
+  padding: 12px;
+  font: 700 18px var(--title-font);
+  letter-spacing: .08em;
+  color: #281a0a;
+  border: 1px solid #ffe0a3;
+  border-radius: 3px;
+  background: linear-gradient(#ffde9d, #cca058);
+  box-shadow: inset 0 0 0 2px #69472880, 0 3px 0 #79502c;
   cursor: pointer;
 }
 
-#start-menu .start:hover:not(:disabled) {
-  background: var(--gold-soft);
-}
-
-#start-menu .start:disabled {
-  cursor: wait;
-  opacity: 0.7;
-}
-
-/* Continue a saved game: above New game, which then turns plain. */
-#start-menu .start.continue {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 8px;
-}
+#start-menu .start:hover:not(:disabled) { filter: brightness(1.13); }
+#start-menu .start:disabled { cursor: wait; opacity: 0.7; }
+#start-menu .start.continue { margin-bottom: 10px; }
 
 #start-menu .start.continue small {
-  font-size: 11.5px;
-  font-weight: 500;
-  opacity: 0.75;
+  display: block;
+  font: 500 12px system-ui;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
 }
 
 #start-menu .start.continue + .start {
+  background: none;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(212, 176, 98, 0.5);
+  border-color: #cfb37780;
+  box-shadow: none;
+  font-size: 15px;
+  padding: 8px;
+}
+
+@media (max-width: 800px) {
+  #start-menu { padding: 28px 18px; }
+  #start-menu .panel { grid-template-columns: minmax(0, 1fr); max-width: 450px; gap: 20px; }
+  .hemispheres { width: min(70%, 300px); margin: 4px auto; }
+  .frontispiece .caption { display: none; }
+  .atlas-picker { padding: 16px; }
+  .map-option { padding: 9px; }
 }
 
 /* A problem the game can't get past, e.g. a mistake in a data file. */

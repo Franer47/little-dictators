@@ -50,7 +50,7 @@ async function main(): Promise<void> {
   const saved = requested ? null : await loadGame();
   // Which map to load: picked on the start screen, unless the address names one.
   const choice = requested && /^[\w-]+$/.test(requested) ? { name: requested, continue: false, done: () => {} } : await chooseMap(saved ?? undefined);
-  const mapName = choice.name;
+  const mapName = choice.name === "atlas" ? `atlas1-${(seed ?? 0) >>> 0}` : choice.name;
   const resume = choice.continue ? saved : null;
   const wheelsLoading = Promise.all([loadWheelData(), loadPlacementData()]);
   // The map loads in the background while the player spins the wheels.
