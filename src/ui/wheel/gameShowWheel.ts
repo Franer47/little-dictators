@@ -1,15 +1,14 @@
-// The "Bold game show" wheel: bright slices, a ring of chasing light bulbs, pegs, and a
-// flapper that gets knocked by every peg that goes past.
+// The brass wheel keeps the original style key so existing player preferences still work.
 
 import type { Wheel } from "../../game/wheels.ts";
 import { DOOM_RED, TAU, sliceColor, sliceEdges, specialColors, wrapText, type WheelFrame, type WheelView } from "./wheelView.ts";
 
-export const GAME_SHOW_COLORS = ["#ff3b4e", "#ff9f1c", "#ffd60a", "#2ec95c", "#1fb5ff", "#4a5cff", "#b04dff", "#ff4fb3"];
-export const GAME_SHOW_FONT = '"Luckiest Guy", "Arial Black", system-ui, sans-serif';
+export const GAME_SHOW_COLORS = ["#81353b", "#225b60", "#435472", "#986137", "#50683e", "#563d60", "#2c596e", "#78524a"];
+export const GAME_SHOW_FONT = '"Segoe UI", system-ui, sans-serif';
 
-const BULBS = 28;
+const MARKS = 96;
 const DISC = 0.955; // the spinning disc's radius, as a share of the wheel radius
-const PEG_RADIUS = 0.022;
+const PEG_RADIUS = 0.017;
 const PEG_AT = 0.925;
 
 // Flapper physics, in radians of wheel turn at the rim.
@@ -39,12 +38,10 @@ export class GameShowWheelView implements WheelView {
   constructor() {
     this.canvas.className = "wheel-canvas gameshow";
     this.ctx = this.canvas.getContext("2d")!;
-    // Draw again once the display font has loaded, so the labels use it.
-    document.fonts?.load(`40px ${GAME_SHOW_FONT}`).then(() => this.renderDisc()).catch(() => {});
   }
 
   private get R(): number {
-    return this.size * 0.4;
+    return this.size * 0.435;
   }
 
   private get center(): { x: number; y: number } {
@@ -105,7 +102,7 @@ export class GameShowWheelView implements WheelView {
       const special = specialColors(wheel, slice, i);
       const base = special ? special[1] : GAME_SHOW_COLORS[sliceColor(i, wheel.slices.length, GAME_SHOW_COLORS.length)];
       const grad = g.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-      grad.addColorStop(0, shade(base, 0.45));
+      grad.addColorStop(0, shade(base, 0.18));
       grad.addColorStop(0.55, base);
       grad.addColorStop(1, shade(base, -0.25));
       g.beginPath();
@@ -116,7 +113,7 @@ export class GameShowWheelView implements WheelView {
       g.fill();
     });
 
-    // Slice edges: a white line with a soft dark edge.
+    // Slice edges: a brass line with a soft dark edge.
     g.lineCap = "round";
     for (let i = 0; i < wheel.slices.length; i++) {
       const a = this.edges[i] * TAU;
@@ -126,8 +123,8 @@ export class GameShowWheelView implements WheelView {
       g.strokeStyle = "rgba(0,0,0,0.25)";
       g.lineWidth = 5 * this.dpr;
       g.stroke();
-      g.strokeStyle = "rgba(255,255,255,0.9)";
-      g.lineWidth = 2.2 * this.dpr;
+      g.strokeStyle = "rgba(243,209,142,0.8)";
+      g.lineWidth = 1.2 * this.dpr;
       g.stroke();
     }
 
@@ -161,11 +158,11 @@ export class GameShowWheelView implements WheelView {
       const room = outer - inner;
       g.save();
       g.rotate((a0 + a1) / 2);
-      let size = r * 0.105;
+      let size = r * 0.082;
       let lines: string[] = [];
       for (; size > r * 0.035; size *= 0.93) {
-        g.font = `${size}px ${GAME_SHOW_FONT}`;
-        lines = wrapText((slice.short ?? slice.shown).toUpperCase(), room, (t) => g.measureText(t).width);
+        g.font = `600 ${size}px ${GAME_SHOW_FONT}`;
+        lines = wrapText(slice.short ?? slice.shown, room, (t) => g.measureText(t).width);
         const tall = lines.length * size * 1.0;
         const widest = Math.max(...lines.map((l) => g.measureText(l).width));
         const innerEnd = outer - widest;
@@ -176,11 +173,11 @@ export class GameShowWheelView implements WheelView {
       g.lineJoin = "round";
       lines.forEach((line, k) => {
         const y = (k - (lines.length - 1) / 2) * size * 1.0 + size * 0.08;
-        g.lineWidth = size * 0.22;
-        g.strokeStyle = "rgba(40, 10, 40, 0.75)";
+        g.lineWidth = size * 0.14;
+        g.strokeStyle = "rgba(16, 13, 9, 0.55)";
         g.strokeText(line, outer, y);
-        g.fillStyle = "#fff";
-        g.fillText(line, outer, y);
+        g.fillStyle = "#fff6de";
+        g.fillText(line, outer, y, room);
       });
       g.restore();
     });
@@ -215,12 +212,14 @@ export class GameShowWheelView implements WheelView {
 
     // Outer frame with a warm glow.
     ctx.save();
-    ctx.shadowColor = f.winner !== null ? "rgba(255, 220, 120, 0.9)" : "rgba(255, 190, 80, 0.55)";
+    ctx.shadowColor = f.winner !== null ? "#ecbf7699" : "#0009";
     ctx.shadowBlur = R * (f.winner !== null ? 0.13 + 0.03 * Math.sin(f.winTime * 8) : 0.09);
     const frame = ctx.createLinearGradient(cx - R, cy - R, cx + R, cy + R);
     frame.addColorStop(0, "#fff1b8");
-    frame.addColorStop(0.35, "#e7b23c");
-    frame.addColorStop(0.65, "#a8701c");
+    frame.addColorStop(0.18, "#956338");
+    frame.addColorStop(0.37, "#fae1a1");
+    frame.addColorStop(0.55, "#bf9554");
+    frame.addColorStop(0.82, "#7d4e2d");
     frame.addColorStop(1, "#f6d27a");
     ctx.beginPath();
     ctx.arc(cx, cy, R * 1.085, 0, TAU);
@@ -229,10 +228,10 @@ export class GameShowWheelView implements WheelView {
     ctx.restore();
     ctx.beginPath();
     ctx.arc(cx, cy, R * 0.985, 0, TAU);
-    ctx.fillStyle = "#3a1240";
+    ctx.fillStyle = "#261e16";
     ctx.fill();
 
-    this.drawBulbs(f, cx, cy);
+    this.drawBezel(cx, cy);
 
     // The spinning disc, with a little motion blur when it's fast.
     const blur = Math.min(4, Math.floor(f.speed / 7));
@@ -290,7 +289,7 @@ export class GameShowWheelView implements WheelView {
     ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, rd, a1, a0 + TAU);
     ctx.closePath();
-    ctx.fillStyle = `rgba(20, 0, 30, ${dim})`;
+    ctx.fillStyle = `rgba(7, 20, 21, ${dim})`;
     ctx.fill();
     ctx.restore();
 
@@ -320,40 +319,41 @@ export class GameShowWheelView implements WheelView {
     ctx.restore();
     ctx.save();
     wedge();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 + 0.3 * Math.sin(f.winTime * 10)})`;
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(255, 218, 155, ${0.7 + 0.3 * Math.sin(f.winTime * 10)})`;
     ctx.stroke();
     ctx.restore();
   }
 
-  private drawBulbs(f: WheelFrame, cx: number, cy: number): void {
+  /** Engraved minute track with diamond studs at the eight compass points. */
+  private drawBezel(cx: number, cy: number): void {
     const { ctx, R } = this;
-    const spinning = f.speed > 0.5;
-    const chase = spinning ? Math.floor(f.time * (8 + f.speed * 2)) : Math.floor(f.time * 2.5);
-    for (let k = 0; k < BULBS; k++) {
-      const a = (k / BULBS) * TAU;
-      const x = cx + Math.cos(a) * R * 1.035;
-      const y = cy + Math.sin(a) * R * 1.035;
-      let on: boolean;
-      if (f.winner !== null) on = Math.floor(f.winTime * 7) % 2 === k % 2 || f.winTime > 2.2;
-      else if (spinning) on = (k + chase) % 4 === 0 || (k + chase) % 4 === 1;
-      else on = (k + chase) % 2 === 0;
-      const br = R * 0.028;
-      if (on) {
-        const glow = ctx.createRadialGradient(x, y, 0, x, y, br * 3.2);
-        glow.addColorStop(0, "rgba(255, 250, 220, 0.9)");
-        glow.addColorStop(0.35, "rgba(255, 220, 120, 0.45)");
-        glow.addColorStop(1, "rgba(255, 200, 80, 0)");
-        ctx.fillStyle = glow;
-        ctx.beginPath();
-        ctx.arc(x, y, br * 3.2, 0, TAU);
-        ctx.fill();
-      }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(R, R);
+    for (const r of [0.96, 0.99, 1.061, 1.075]) {
       ctx.beginPath();
-      ctx.arc(x, y, br, 0, TAU);
-      ctx.fillStyle = on ? "#fffbe6" : "#7a4a14";
-      ctx.fill();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.strokeStyle = r === 0.96 ? "#f3d999" : "#53321c";
+      ctx.lineWidth = r === 1.061 ? 0.009 : 0.004;
+      ctx.stroke();
     }
+    ctx.fillStyle = "#472918";
+    ctx.beginPath();
+    for (let k = 0; k < MARKS; k++) {
+      if (k % 12 === 0) {
+        ctx.moveTo(1.055, 0);
+        ctx.lineTo(1.025, 0.026);
+        ctx.lineTo(0.995, 0);
+        ctx.lineTo(1.025, -0.026);
+        ctx.closePath();
+      } else {
+        ctx.rect(1.001, -0.003, k % 3 === 0 ? 0.046 : 0.022, 0.006);
+      }
+      ctx.rotate(TAU / MARKS);
+    }
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawHub(cx: number, cy: number): void {
@@ -375,19 +375,32 @@ export class GameShowWheelView implements WheelView {
     ctx.lineWidth = Math.max(2, hr * 0.08);
     ctx.strokeStyle = "#6a3c0c";
     ctx.stroke();
-    // A star in the middle.
+    // Eight-point compass rose with alternating polished and recessed facets.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(hr, hr);
     ctx.beginPath();
-    for (let k = 0; k < 10; k++) {
-      const a = -Math.PI / 2 + (k * Math.PI) / 5;
-      const rr = k % 2 === 0 ? hr * 0.55 : hr * 0.23;
-      ctx.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
-    }
-    ctx.closePath();
-    ctx.fillStyle = "#ff3b4e";
+    ctx.arc(0, 0, 0.83, 0, TAU);
+    ctx.fillStyle = "#172d33";
     ctx.fill();
-    ctx.lineWidth = Math.max(1.5, hr * 0.05);
-    ctx.strokeStyle = "#7a1020";
-    ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const radius = k % 2 ? 0.5 : 0.76;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -radius);
+        ctx.lineTo(side * 0.12, -0.2);
+        ctx.closePath();
+        ctx.fillStyle = side > 0 ? "#be8443" : "#ffe8a9";
+        ctx.fill();
+      }
+      ctx.rotate(TAU / 8);
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.13, 0, TAU);
+    ctx.fillStyle = "#f4c471";
+    ctx.fill();
+    ctx.restore();
   }
 
   /** The flapper is a spring; any peg near its tip pushes it along until the peg slips past. */
@@ -429,9 +442,9 @@ export class GameShowWheelView implements WheelView {
     ctx.quadraticCurveTo(-len * 0.45, w * 1.05, -len, 0);
     ctx.closePath();
     const g = ctx.createLinearGradient(0, -w, 0, w);
-    g.addColorStop(0, "#ff8a7a");
-    g.addColorStop(0.45, "#e32636");
-    g.addColorStop(1, "#8a0f1c");
+    g.addColorStop(0, "#f6bc80");
+    g.addColorStop(0.45, "#b72f34");
+    g.addColorStop(1, "#5c1520");
     ctx.fillStyle = g;
     ctx.fill();
     ctx.shadowColor = "transparent";

@@ -65,8 +65,10 @@ export interface CreationRecord {
   map: string;
   /** The era of the wheels, e.g. "1500". */
   era: string;
-  /** The random seed used; the same seed gives the same rolls. */
+  /** The seed of the original rolls, before any optional rerolls. */
   seed: number;
+  /** Wheel IDs retried on the review card, in order. Older records have none. */
+  rerolls?: string[];
   /** Results in the order the wheels were spun. */
   spins: WheelOutcome[];
   /** The name first rolled, before any re-rolls or renaming. */

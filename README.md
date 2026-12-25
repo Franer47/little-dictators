@@ -26,7 +26,8 @@ the wheel (below) while the map loads in the background.
 
 ## Creating a nation: the wheel (beta)
 
-![The game show wheel](docs/wheel-gameshow.jpg)
+The default **Brass** wheel has a calibrated rim and compass rose. **Retro pixel**
+is also available. You can change the style between spins.
 
 The game starts in **1500**, and every wheel fits that time: kingdoms, sultanates,
 khanates and merchant republics, no juntas or GDP talk. One big wheel is spun once per
@@ -91,13 +92,18 @@ the **creation record** (every roll, its odds, the date and the random seed). Es
 
 ![The finished nation card](docs/nation-card-1500.jpg)
 
-For now this is cosmetic: the results are stored and shown but don't change the game yet,
-and nothing is saved when you reload.
+**Review your nation.** After the last spin, you have three optional rerolls for the
+whole card. Click ↻ next to any category to try it again. One reroll replaces the
+whole category, including the exact number, all resource picks or the golden chance.
+The result may repeat. Linked figures and dependent odds are recalculated, while
+unrelated wheels keep their draws. The same rules apply after **Spin the rest**.
+Changing the name is free. The creation record stores the initial seed and the
+sequence of rerolled categories.
 
 | Action | Input |
 |---|---|
 | Spin / next wheel | **Spin** button, Space, Enter, or click the wheel |
-| Switch look | **Retro pixel** or **Game show** (top right; remembered) |
+| Switch look | **Retro pixel** or **Brass** (top right, remembered) |
 | Sound on/off | Speaker button (remembered). Sound starts after your first click or key press. |
 | Quick spins for testing | **Skip animation** |
 | Roll every wheel that's left at once | **Spin the rest** |

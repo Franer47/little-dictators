@@ -234,11 +234,11 @@
   border-radius: 7px;
 }
 
-.gp-works b, .gp-count {
+.gp-works b, .gp-site-count {
   color: var(--gold-bright);
 }
 
-.gp-count {
+.gp-site-count {
   margin-left: 3px;
   font-variant-numeric: tabular-nums;
 }

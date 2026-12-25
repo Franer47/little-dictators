@@ -290,7 +290,7 @@ export class GameUi {
         const hint = why || (queue ? "Earlier orders go first." : b.about);
         return `<div class="gp-building${unavailable ? " blocked" : ""}">
           ${badge(b.icon, "#e6c25a")}
-          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-count">×${count}</span></div>
+          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-site-count">×${count}</span></div>
             <div class="gp-b-eff">Next · ${escapeHtml(effects.join(", "))}</div>
             <div class="gp-b-cost">${money(w.buildCost(id, b, queued))} · ${b.months} months</div>
             ${status ? `<div class="gp-going">${status}</div>` : ""}</div>
