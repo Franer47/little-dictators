@@ -318,6 +318,12 @@ export class World {
     for (let i = this.live.length; i < this.nations.length; i++) this.live.push(this.startLive(i + 1));
     for (let i = 0; i < this.live.length; i++) if (!this.live[i].armies && this.sheets[i]) organizeArmies(this, i + 1);
     if (this.sheets.length !== this.nations.length) everyone = true;
+    // A new border's relations must be known before routing the first shipment.
+    // Otherwise a paused save and reload can change prices and employment.
+    for (let i = 0; i < this.nations.length; i++) {
+      this.sheets[i] ??= statSheet(this.nations[i].nation, this.land[i], stats);
+    }
+    this.ensureRelations();
     const tributeIn = new Map<number, number>();
     this.markets = clearMarkets(this);
     for (const l of this.live) for (const t of l.tributes) tributeIn.set(t.to, (tributeIn.get(t.to) ?? 0) + t.amount);
@@ -340,7 +346,6 @@ export class World {
       }
     });
     this.dirty.clear();
-    this.ensureRelations();
   }
 
   /** A nation's numbers changed: work its sheet out again next time. */

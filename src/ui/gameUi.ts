@@ -243,6 +243,8 @@ export class GameUi {
   setPanel(p: Panel): void {
     if (this.province && p !== "brush") this.endProvinceEdit();
     this.panel = p;
+    this.box.scrollTop = 0;
+    this.councilLaw = null;
     this.discoveriesOpen = false;
     if (p) this.host.openArmy(0);
     if (p !== "brush") this.pickBrush(null);
@@ -441,6 +443,7 @@ export class GameUi {
     }
     if (d.council || d.law) {
       this.councilLaw = d.council === "economy" ? null : reformIds.find((k) => k === d.law) ?? this.councilLaw ?? "schools";
+      this.box.scrollTop = 0;
       this.message = null;
       return this.renderPanel();
     }
@@ -673,9 +676,12 @@ export class GameUi {
     const mine = w.mineId;
     const here = w.sheets[mine - 1]?.stats;
     const surviving = w.live.filter((l) => l.alive).length;
+    const live = w.live[mine - 1];
+    const learned = Object.values(live?.knowledge ?? {}).reduce((n, field) => n + field.years.length, 0);
     const report = here && w.alive(mine)
       ? `<p><b>${escapeHtml(w.name(mine))}</b> · ${escapeHtml(here.land.text)}</p>
-         <p>${escapeHtml(here.population.text)} people · ${escapeHtml(here.gdp.text)} GDP · ${w.live[mine - 1].sites.length} buildings</p>`
+         <p>${escapeHtml(here.population.text)} people · ${escapeHtml(here.gdp.text)} GDP</p>
+         <p>${live.towns?.length ?? 0} towns · ${live.sites.length} buildings · ${learned} discoveries · ${live.politics?.laws.length ?? 0} reforms</p>`
       : "<p>Your nation has fallen.</p>";
     this.dialog.innerHTML = `<div class="gd-box">
       <span class="gd-date">${w.sim.clock.startYear} – ${w.sim.clock.endYear}</span>
@@ -722,10 +728,10 @@ export class GameUi {
       <ol>
         <li><b>Fill the world</b> in the top right to add neighbours. Use <b>Next nation</b> first if you want to place a rival yourself.</li>
         <li><b>Space</b> starts or pauses the clock. Keys <b>1 2 3</b> set the speed. The campaign runs from ${w.sim.clock.startYear} to ${w.sim.clock.endYear}. You can keep playing after that.</li>
-        <li><b>Council</b> sets taxes and work priorities. Check grain before moving workers to forges. Trade with friendly neighbours can cover a shortage.</li>
-        <li><b>Build</b> spends ✦${c.build} to prioritise a project. Your country also builds on its own. People settle near jobs. Zoom in to see towns and hover over GDP to check their contribution.</li>
-        <li><b>Check your national ability</b> on the bottom right. A workshop, a school or a war can awaken it. Hover over any stat to see what changed.</li>
-        <li><b>Right-click</b> a neighbour for diplomacy. In <b>Army</b>, recruit divisions for ✦${c.recruit} each. Training, morale and terrain help small forces hold a border. Use <b>Brushes</b> to plan attacks and defence.</li>
+        <li><b>Council</b> shows how your wonder works. Set taxes and job priorities, or win three estate votes to pass a reform. Check grain before moving workers to forges.</li>
+        <li><b>Build</b> spends ✦${c.build} to prioritise a project. People build, discover techniques and settle near work on their own. Zoom in to see towns. Open <b>Brushes → Edit provinces</b> to draw districts.</li>
+        <li><b>Check your ability</b> on the bottom right. A workshop, a school or a war can awaken it. Hover over a stat to see what changed.</li>
+        <li><b>Right-click</b> a neighbour for diplomacy. In <b>Army</b>, recruit divisions for ✦${c.recruit} each. Training, morale and terrain help smaller forces hold a border.</li>
         <li><b>Wars</b> lets you declare war for ✦${c.declareWar} or negotiate peace. Keep the towns and buildings on land you win. Rapid expansion can unite your neighbours against you.</li>
       </ol>
       <p class="gd-small">Influence ✦ grows each month. The game saves yearly in this browser. Choose Continue on the start screen to return.</p>

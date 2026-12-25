@@ -13,7 +13,9 @@ The player sets policy and issues orders. People decide where to settle and what
 
 ## Founding a country
 
-Use 17 categories with instant completion and three category rerolls. Government, national identity, culture, religion, land, density, starting development, economic specialisation, resources, military tradition, society, history, national talent, weakness, unique ability, destiny and golden spin. Keep the creation record immutable after placement. Reforms and events can change the living country.
+Use 17 founding categories followed by an eighteenth spin for a national wonder. Offer instant completion and three category rerolls. Roll government, national identity, culture, religion, land, density, starting development, economic specialisation, resources, military tradition, society, history, national talent, weakness, unique ability, destiny and golden spin. Keep the creation record immutable after placement. Reforms and events can change the living country.
+
+The original inspiration was the short-video format where a viewer requests a country and the creator rolls it onto the map. Let players pick a playful preset request or trust the last spin. Give the idea a distinctive landmark, an immediate cost and a way to make it stronger. The Mega Factory should feel like an entire economy built around one machine. A small country can thrive by supplying tools to a neighbouring Clockwork Nation, then face a food crisis if its routes close.
 
 Unusual abilities should turn disadvantages into interesting choices. Use the proposed 30 / 28 / 22 / 13 / 5 / 2 percent distribution from common to mythic for the ability wheel. Do not multiply starting land, people or output by two for a lucky final draw. An unusual result should reveal a condition the player can work towards. Show a synergy and how to activate it before accepting the country. Apply identical rules to the player and AI.
 
