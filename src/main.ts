@@ -121,6 +121,7 @@ async function main(): Promise<void> {
   const frame = (): void => {
     if (needsRender) {
       renderer.render();
+      if (placement) placement.inspector.update(placement.world, pointer, placement.ui.toolHint);
       needsRender = false;
     }
     requestAnimationFrame(frame);

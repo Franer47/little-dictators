@@ -6,7 +6,7 @@ import { settings, setMapMode } from "./settings.ts";
 
 export function applyMapSettings(renderer: MapRenderer): void {
   renderer.reducedEffects = settings.reducedEffects;
-  for (const key of ["armies", "names", "borders", "wonders", "towns"] as const) mapDisplay[key] = settings[key];
+  for (const key of ["armies", "names", "borders", "wonders", "towns", "buildings"] as const) mapDisplay[key] = settings[key];
   mapDisplay.mode = settings.mode;
   document.body.classList.toggle("low-motion", settings.reducedEffects);
 }

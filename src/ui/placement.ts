@@ -32,6 +32,7 @@ import { EffectsLayer, type BattleMark, type RippleKind } from "../render/effect
 import { WonderLayer, wonderAnchor } from "../render/wonderLayer.ts";
 import { SettlementLayer } from "../render/settlementLayer.ts";
 import { WorldLayer } from "../render/worldLayer.ts";
+import { MapInspector } from "./mapInspector.ts";
 import { World, type TickResult } from "../sim/world.ts";
 import type { SimData } from "../sim/simData.ts";
 import { saveGame, type GameSave } from "../sim/save.ts";
@@ -99,6 +100,7 @@ export class Placement {
   private paintLayer: PaintLayer;
   /** Buildings on the map (under the flags) and war swords (over them). */
   private worldLayer: WorldLayer;
+  readonly inspector: MapInspector;
   private warLayer: WorldLayer;
   private worldSeed: number;
   /** Where flags can stand (worked out again only when the land or the Defend paint changes). */
@@ -157,7 +159,9 @@ export class Placement {
     const wonders = new WonderLayer(() => this.world, () => !opts.reducedMotion && !!this.ui.speed, opts.requestRender);
     this.labelLayer.obstacles = wonders.occupied;
     this.labelLayer.armies = () => this.armyLayer.tokens;
-    opts.renderer.overlays.push(this.paintLayer, this.worldLayer, wonders, this.labelLayer, new SettlementLayer(() => this.world, this.labelLayer.occupied), this.armyLayer, this.effects, this.warLayer);
+    this.worldLayer.obstacles = this.labelLayer.occupied;
+    this.inspector = new MapInspector(opts.camera, this.worldLayer, this.armyLayer);
+    opts.renderer.overlays.push(this.paintLayer, wonders, this.labelLayer, this.worldLayer, new SettlementLayer(() => this.world, this.labelLayer.occupied), this.armyLayer, this.effects, this.warLayer);
     this.build();
     const mine = (): PlacedNation | undefined => this.nations.find((n) => n.mine);
     initNationBar({
@@ -183,6 +187,7 @@ export class Placement {
       showNation: (id) => this.showNation(id),
       openArmy: (id) => this.openArmy(id),
       focusNation: (id) => this.focusNation(id),
+      focusAt: (at) => this.focusAt(at),
       pixelUnder: (sx, sy) => {
         const [mx, my] = this.opts.camera.screenToMap(sx, sy);
         return this.opts.map.normalize(Math.floor(mx), Math.floor(my));
@@ -291,6 +296,12 @@ export class Placement {
       }
       const id = this.territory.ownerAt(x, y);
       if (this.ui.click(id)) return;
+      const site = mapDisplay.buildings && this.worldLayer.hitTest(sx, sy)?.[0];
+      if (site) {
+        this.showNation(site.nation);
+        this.focusAt(site.y * this.opts.map.width + site.x);
+        return;
+      }
       if (id) this.showNation(id);
     }
   }
@@ -646,9 +657,13 @@ export class Placement {
     w.live.forEach((l, i) => {
       if (!l.alive) return;
       const id = i + 1;
-      const iconOf = (b: string): string => w.buildingSpec(b)?.icon ?? "columns";
-      for (const site of l.sites) if (this.territory.owner[site.at] === id) marks.push({ x: site.at % width, y: (site.at / width) | 0, icon: iconOf(site.id), building: false, mine: id === mine });
-      for (const b of l.building) marks.push({ x: b.at % width, y: (b.at / width) | 0, icon: iconOf(b.id), building: true, mine: id === mine });
+      for (const site of l.sites) if (this.territory.owner[site.at] === id) marks.push({
+        x: site.at % width, y: Math.floor(site.at / width), id: site.id, nation: id, building: false, mine: id === mine,
+      });
+      for (const b of l.building) {
+        marks.push({ x: b.at % width, y: Math.floor(b.at / width), id: b.id, nation: id, building: true,
+          mine: id === mine, monthsLeft: b.monthsLeft, progress: b.monthsTotal ? Math.max(0, 1 - b.monthsLeft / b.monthsTotal) : undefined });
+      }
     });
     this.worldLayer.buildings = marks;
     if (this.army.nation) this.renderArmy();
@@ -897,6 +912,18 @@ export class Placement {
     this.showNation(id);
   }
 
+  /** Visit a particular construction site or event, even after a change of owner. */
+  private focusAt(at: number): void {
+    const { map, camera, reducedMotion, requestRender } = this.opts;
+    if (this.busy || !Number.isInteger(at) || at < 0 || at >= map.terrain.length) return;
+    let x = at % map.width + 0.5;
+    if (map.wraps) x -= Math.round((x - camera.x) / map.width) * map.width;
+    this.cameraMove?.stop();
+    this.inspector.locate(at);
+    this.cameraMove = tweenCamera(camera, { x, y: Math.floor(at / map.width) + 0.5, zoom: Math.max(camera.zoom, 13) },
+      reducedMotion ? 0 : 440, requestRender);
+  }
+
   /** You guide nation `id` now (after yours fell). */
   private adopt(id: number): void {
     for (const n of this.nations) n.mine = false;
@@ -983,6 +1010,7 @@ export class Placement {
     const size = w.divisionSize(id);
     const answer = (d: { ok: boolean; reason: string }): void => {
       this.army.message = { ok: d.ok, text: d.reason };
+      this.ui.toast(d.reason, d.ok);
       this.afterPush();
       this.renderArmy();
     };

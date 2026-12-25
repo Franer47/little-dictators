@@ -33,7 +33,7 @@ body:has(#wheel-screen, #place-bar:not(:empty), #game-dialog:not([hidden])) #act
   font: inherit;
   cursor: pointer;
 }
-#activity :is(.act-summary, .act-list button) {
+#activity :is(.act-summary, .act-list > :where(button)) {
   position: relative;
   display: grid;
   width: 100%;
@@ -44,6 +44,7 @@ body:has(#wheel-screen, #place-bar:not(:empty), #game-dialog:not([hidden])) #act
   text-align: left;
 }
 #activity .act-summary { grid-template-columns: 24px minmax(0, 1fr) auto auto 9px; }
+body:has(#activity .act-summary[aria-expanded=true]) #game-toast { display:none; }
 #activity .act-summary::after {
   content: "";
   height: 6px;
@@ -58,6 +59,7 @@ body:has(#wheel-screen, #place-bar:not(:empty), #game-dialog:not([hidden])) #act
 #activity .blocked time { color: #ffac88; }
 #activity .act-extra { color: var(--gold); font-weight: 600; }
 #activity .act-icon { display: grid; place-items: center; }
+#activity .act-icon > svg { display:block; width:25px; height:25px; }
 #activity i {
   position: absolute;
   left: 0;

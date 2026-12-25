@@ -3,6 +3,7 @@ export const mapDisplay = {
   mode: "banners" as "banners" | "political" | "terrain",
   names: true,
   towns: true,
+  buildings: true,
   wonders: true,
   armies: true,
   borders: true,

@@ -152,6 +152,17 @@ export class MapRenderer {
     ctx.imageSmoothingEnabled = true;
     ctx.fillStyle = plates.water;
     ctx.fillRect(left, 0, right-left, height);
+    // Chart-style water bands follow the vector coast at a constant screen
+    // width. Paint land over the inner halves to keep river mouths readable.
+    if (!view.reducedEffects) {
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#8ad9da27";
+      ctx.lineWidth = 10*dpr/scale;
+      ctx.stroke(coast);
+      ctx.lineWidth = 5*dpr/scale;
+      ctx.strokeStyle = "#a9f4dc4d";
+      ctx.stroke(coast);
+    }
     const land = fills.get(1), river = fills.get(2);
     if (land) {
       ctx.fillStyle = plates.land;

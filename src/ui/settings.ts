@@ -9,6 +9,7 @@ export const settings = {
   mode: modes.find(m => m === saved) ?? "banners",
   names: loadPref<boolean>("names", true),
   towns: loadPref<boolean>("towns", true),
+  buildings: loadPref<boolean>("buildings", true),
   wonders: loadPref<boolean>("wonders", true),
   armies: loadPref<boolean>("armies", true),
   borders: loadPref<boolean>("borders", true),
@@ -20,7 +21,7 @@ export const settings = {
 type Toggle = Exclude<keyof typeof settings, "mode">;
 const layers: Record<Toggle, string> = {
   names: "Country names", towns: "Towns", wonders: "National wonders", armies: "Armies",
-  borders: "Borders", news: "News feed", compact: "Compact interface", reducedEffects: "Reduced effects",
+  buildings: "Buildings", borders: "Borders", news: "News feed", compact: "Compact interface", reducedEffects: "Reduced effects",
 };
 
 let dialog: HTMLDialogElement | undefined;
@@ -60,7 +61,7 @@ export function initSettings(): void {
     </div></fieldset>
     <div class="ld-columns">
       <fieldset><legend>Map layers</legend>
-        ${field("names")}${field("towns")}${field("wonders")}${field("armies")}${field("borders")}
+        ${field("names")}${field("towns")}${field("buildings")}${field("wonders")}${field("armies")}${field("borders")}
       </fieldset>
       <fieldset><legend>Interface</legend>
         ${field("news")}${field("compact")}${field("reducedEffects")}

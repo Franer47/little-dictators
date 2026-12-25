@@ -57,7 +57,7 @@ export interface NationLive {
   /** Counts of completed sites by building id. */
   buildings: Record<string, number>;
   /** Under construction: which building, months left, and the pixel it stands on. */
-  building: { id: string; monthsLeft: number; at: number }[];
+  building: { id: string; monthsLeft: number; at: number; monthsTotal?: number; commissionedBy?: number }[];
   /** Where finished buildings stand, for the map and land transfers. */
   sites: { id: string; at: number }[];
   /** Residents are a subset of population. Older saves start with no towns. */
@@ -566,7 +566,7 @@ export class World {
         l.sites.push({ id: b.id, at: b.at });
         const spec = this.buildingSpec(b.id);
         stabilityEvent(this, id, "buildings", this.sim.stability.events.building);
-        if (id === mine) this.log("build", `${this.name(id)} finished a ${spec?.name ?? b.id} (${l.buildings[b.id]} total).`, [id], b.at);
+        if (id === mine) this.log("build", `${spec?.name ?? b.id} completed in ${this.name(id)} · ${l.buildings[b.id]} in operation.`, [id], b.at);
       }
       l.building = l.building.filter((x) => x.monthsLeft > 0);
       if (l.thinkMonth === this.month) {
@@ -810,7 +810,7 @@ export class World {
         continue;
       }
       if (block) break; // busy or short of money: wait
-      this.startBuilding(id, b);
+      this.startBuilding(id, b, true);
       l.buildQueue.shift();
     }
   }
@@ -845,10 +845,16 @@ export class World {
   }
 
   /** Starts building a new site of `b` (pays for it now). Assumes whyCantBuild said yes. */
-  startBuilding(id: number, b: BuildingSpec): void {
+  startBuilding(id: number, b: BuildingSpec, ordered = false): void {
     const l = this.live[id - 1];
     l.treasury -= this.buildCost(id, b);
-    l.building.push({ id: b.id, monthsLeft: this.buildMonths(id, b), at: this.siteFor(id, b) });
+    const monthsTotal = this.buildMonths(id, b);
+    const at = this.siteFor(id, b);
+    l.building.push({ id: b.id, monthsLeft: monthsTotal, monthsTotal, at, commissionedBy: ordered ? id : 0 });
+    if (id === this.mineId) {
+      const source = ordered ? "Your order" : "Local investment";
+      this.log("build", `${source} · ${b.name} started in ${this.name(id)} · ${monthsTotal} months.`, [id], at);
+    }
     this.dirty.add(id);
   }
 
@@ -893,9 +899,9 @@ export class World {
       return { ok: true, reason: `${b.name} is number ${l.buildQueue.length} in the queue. Work will start as soon as possible (${why}).` };
     }
     const cost = this.buildCost(id, b);
-    this.startBuilding(id, b);
+    this.startBuilding(id, b, true);
     this.recompute();
-    return { ok: true, reason: `${b.name} costs ${money(cost)} and will be ready in ${this.buildMonths(id, b)} months.` };
+    return { ok: true, reason: `${b.name} started · ${money(cost)} paid · ${this.buildMonths(id, b)} months.` };
   }
 
   /**
@@ -1106,13 +1112,23 @@ export class World {
    * out. Returns the pixels that changed.
    */
   paintAt(brush: BrushId | null, cx: number, cy: number, radius: number): number[] {
+    const { changed, remaining, value } = this.planPaint(brush, cx, cy, radius);
+    for (const i of changed) this.paint[i] = value;
+    this.influence = remaining;
+    return changed;
+  }
+
+  /** Quote exactly the cells and influence that a click here would change. */
+  planPaint(brush: BrushId | null, cx: number, cy: number, radius: number) {
     const { map, territory } = this.opts;
     const mine = this.mineId;
-    if (!mine) return [];
+    let remaining = this.influence;
     const value = brush === "warGoal" ? 1 : brush === "defend" ? 2 : brush === "develop" ? 3 : 0;
     const costs = this.sim.brushes.cost;
     const costOf = (v: number): number => (v === 1 ? costs.warGoal : v === 2 ? costs.defend : v === 3 ? costs.develop : 0);
     const changed: number[] = [];
+    if (!mine) return { changed, remaining, value };
+    const wrapped = map.wraps && radius * 2 >= map.width ? new Set<number>() : null;
     const r2 = radius * radius + radius;
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
@@ -1120,26 +1136,26 @@ export class World {
         const p = map.normalize(cx + dx, cy + dy);
         if (!p) continue;
         const i = p[1] * map.width + p[0];
+        if (wrapped?.has(i)) continue;
+        wrapped?.add(i);
         const owner = territory.owner[i];
         if (!owner) continue;
         const old = this.paint[i];
         if (value === 0) {
           if (!old) continue;
-          this.influence += costOf(old) * this.sim.brushes.eraseRefund;
-          this.paint[i] = 0;
+          remaining += costOf(old) * this.sim.brushes.eraseRefund;
           changed.push(i);
           continue;
         }
         if (old === value) continue;
         if (value === 1 ? owner === mine : owner !== mine) continue;
         const cost = costOf(value);
-        if (this.influence < cost) return changed;
-        this.influence -= cost;
-        this.paint[i] = value;
+        if (remaining < cost) return { changed, remaining, value };
+        remaining -= cost;
         changed.push(i);
       }
     }
-    return changed;
+    return { changed, remaining, value };
   }
 }
 

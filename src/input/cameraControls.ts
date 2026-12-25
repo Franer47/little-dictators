@@ -82,6 +82,7 @@ export class CameraControls {
       this.opts.onClick(e.offsetX, e.offsetY);
     }
     if (this.dragStart && !this.dragging && e.button === 2) this.opts.onRightClick?.(e.offsetX, e.offsetY);
+    if (this.painting) this.opts.onHover(e.offsetX, e.offsetY);
     this.painting = false;
     this.dragStart = null;
     this.dragging = false;

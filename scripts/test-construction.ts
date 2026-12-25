@@ -430,16 +430,38 @@ test("orders can pass five and wait for a free crew, with rising prices and dimi
   assert.equal(w.pushBuild("port").ok, false);
   for (let i = 0; i < 3; i++) assert.equal(w.pushBuild("farm").ok, true);
   assert.equal(west.building.length, 2);
+  assert.ok(west.building.every(project => project.commissionedBy === 1 && project.monthsTotal === farm.months));
   assert.deepEqual(west.buildQueue, ["farm"]);
   assert.ok(w.buildCost(1, farm) > price);
   for (let i = 0; i < farm.months; i++) w.tick();
   assert.equal(west.buildings.farm, 7);
   assert.equal(west.building.length, 1);
   assert.deepEqual(west.buildQueue, []);
+  assert.equal(west.building[0].commissionedBy, 1);
+  assert.ok(w.events.some(e => e.at === west.building[0].at && e.text.includes("Your order")));
   west.population = 3_000_000;
   assert.equal(w.buildSlots(1), 4);
   for (const n of [5, 10, 100, 300]) {
     assert.ok(siteBenefit(n + 1) > siteBenefit(n));
     assert.ok(siteBenefit(n + 1) - siteBenefit(n) < siteBenefit(n) - siteBenefit(n - 1));
   }
+});
+
+test("brush quotes match border clipping, refunds and partial strokes without spending influence", () => {
+  const w = scenario();
+  const original = w.paint.slice();
+  const cost = w.sim.brushes.cost.develop;
+  w.influence = cost * 2.5;
+  const preview = w.planPaint("develop", 1, 0, 3);
+  assert.equal(preview.changed.length, 2);
+  assert.ok(preview.changed.every(i => w.opts.territory.owner[i] === w.mineId));
+  assert.deepEqual(w.paint, original);
+  assert.equal(w.influence, cost * 2.5);
+  assert.deepEqual(w.paintAt("develop", 1, 0, 3), preview.changed);
+  assert.equal(w.influence, preview.remaining);
+  const refund = w.planPaint(null, 1, 0, 3);
+  assert.ok(refund.remaining > w.influence);
+  assert.deepEqual(w.paintAt(null, 1, 0, 3), refund.changed);
+  assert.deepEqual(w.paint, original);
+  assert.equal(w.influence, refund.remaining);
 });

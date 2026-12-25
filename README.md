@@ -21,6 +21,14 @@ GDP, population or army size. Select a row to centre the camera on that country.
 Use **Settings** to choose layers, news, compact controls and reduced effects.
 These preferences persist across campaigns in the same browser.
 
+Above the map controls, select the activity bar for construction, queued orders,
+training, votes and research. Choose a project or click **Locate** in **Build**
+to centre the map on its worksite. The gold ring fills during construction.
+Zoom closer to separate nearby sites. Hover a building or army to inspect it.
+In the **Chronicle**, choose **Yours** for domestic events and select a row with
+an arrow to visit the place where it happened. Brush previews show the influence
+cost before you paint. Stripes mark the land covered by an order.
+
 ## Play online
 
 **https://franer47.github.io/little-dictators/** — the latest version from `main`, for

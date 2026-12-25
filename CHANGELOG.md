@@ -9,6 +9,11 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 - Open the live summary by the map controls to follow construction, waiting
   orders, division training, the next vote and the nearest discovery. Select a
   project to locate its site or a waiting order to open the relevant panel.
+- Construction distinguishes local projects from your orders. Look for the same
+  miniature in Build, the activity list and on the map. Hover a site or army for
+  details. The Chronicle can filter to your country and jump to an event.
+- Brush previews quote influence before you paint. A striped outline shows
+  the order on the land. The tooltip confirms the actual cost or refund.
 
 ### Map
 - Coastlines and rivers stay distinct from the land as you zoom. Elevation
@@ -18,7 +23,7 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 - New atlas colours, ocean shading, relief and a fine geographic grid. Switch between
   banners, political colours and terrain. Your standard has a gold crossbar.
   Flags carry the same emblems as the country cards and give towns and wonders space.
-- Show or hide country names, towns, wonders, armies and borders independently.
+- Show or hide country names, towns, buildings, wonders, armies and borders independently.
 
 ### Main menu and settings
 - Open the campaign atlas from a new title screen with an engraved globe drawn

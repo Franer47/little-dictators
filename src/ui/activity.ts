@@ -1,5 +1,6 @@
 import { branches, fields, learningRates } from "../sim/discoveries.ts";
-import type { NationLive, World } from "../sim/world.ts";
+import type { World } from "../sim/world.ts";
+import { buildingArt } from "../render/buildingArt.ts";
 import { badge } from "./icons.ts";
 
 export type ActivityTarget = "build" | "army" | "council" | "discoveries" | { at: number };
@@ -15,7 +16,6 @@ interface Item {
   blocked?: boolean;
 }
 
-type Project = NationLive["building"][number] & { monthsTotal?: number; commissionedBy?: number };
 const months = (n: number) => `${n} mo`;
 
 /** Snapshot of the country's work. The first item is also the one-line summary.
@@ -25,7 +25,7 @@ export function activityRows(w: World): Item[] {
   const l = w.live[id - 1];
   if (!l?.alive) return [];
   const items: Item[] = [];
-  const sites: Project[] = l.building.slice().sort((a, b) => a.monthsLeft - b.monthsLeft);
+  const sites = l.building.slice().sort((a, b) => a.monthsLeft - b.monthsLeft);
   for (const site of sites) {
     const spec = w.buildingSpec(site.id);
     const source = site.commissionedBy ? (site.commissionedBy === id ? "Your order" : "Inherited order")
@@ -107,7 +107,7 @@ export function activityRows(w: World): Item[] {
   return items;
 }
 
-const symbol = (item: Item) => badge(item.icon, item.blocked ? "#ffac88" : item.building ? "#ebc176" : "#8bd8c8");
+const symbol = (item: Item) => item.building ? buildingArt(item.building) : badge(item.icon, item.blocked ? "#ffac88" : "#8bd8c8");
 
 /** Fixed buttons keep keyboard focus and scrolling stable during monthly refreshes. */
 export class Activity {
