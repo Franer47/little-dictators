@@ -6,12 +6,20 @@ See [DESIGN.md](DESIGN.md) for the long-term plan.
 
 ## Play the campaign preview
 
-Start the local version below. Choose Earth or New continents and press **Start**.
+Start the local version below. Select **New campaign**, choose Earth or New continents
+and press **Start campaign**.
 Use **Spin the rest** for a quick start. You can still reroll three categories.
 Choose land, press **Fill the world** and press **Space** to let time pass.
 Check **Council** for scarce goods, **Build** for projects and the nation card
 for the condition that activates your ability. Zoom in to see towns. **Save game**
 updates the same browser slot as the annual autosave.
+
+Switch between **Banners**, **Political** and **Terrain** on the bottom toolbar.
+Press **Home** to find your country, **F** to fit the world and **H** to hide or
+restore the panels. Open **Rankings** to find a country by name or sort by area,
+GDP, population or army size. Select a row to centre the camera on that country.
+Use **Settings** to choose layers, news, compact controls and reduced effects.
+These preferences persist across campaigns in the same browser.
 
 ## Play online
 
@@ -32,7 +40,7 @@ npm test         # includes a 392-year campaign on a small test map
 npm run build    # type-check and produce a static build in dist/
 ```
 
-Pick a map in the campaign atlas and press **Start**, or double-click the map.
+Pick a map in the campaign atlas and press **Start campaign**, or double-click the map.
 All three Earth sizes share the small Earth preview. Choose **New continents**
 to generate a 1500 × 833 world with its own coastlines, mountain ranges and
 rivers. **Shuffle** changes the numeric seed. Reuse it to play on the same
@@ -558,7 +566,9 @@ from its home armies, and some local militia), it **pushes into the other's land
 bigger its edge, the more pixels it takes, and you can watch the border creep forward through
 the month. A front with no army on it is held only by militia. Terrain slows it down (a mountain pixel costs four times a plain, highlands and
 snow twice, rivers three times, landing across the sea twice), your **Defend** paint makes
-land twice as hard to take, and your **War goal** paint is taken first. A nation fighting on
+land twice as hard to take. **War goal** paint steers a breach towards an objective.
+Armies widen the breach and close pockets as they advance. Crossing a strait
+requires a first landing before troops can spread inland. A nation fighting on
 several fronts splits its armies between them. Conquered land is yours at once, **with what's
 on it**. Towns bring their residents with them. The rural population moves in proportion
 to the share of land captured. The new owner gets the buildings standing there
@@ -570,7 +580,8 @@ Computer nations make peace when one side is clearly winning (score 50) or after
 **Make peace** (or eight years pass), and the Wars panel says what peace now would give.
 Everyone keeps the land they hold; on top of that, from a score of 20 the loser pays
 **tribute** (10% of its income for 10 years, half that to the winner's allies), and a nation
-under a quarter of the winner's size is **taken whole** from a score of 90. Allies join each
+under a quarter of the winner's size surrenders connected territory from a score of 90.
+Separate islands and enclaves without a shared front stay with their owner. Allies join each
 other's defensive wars. The Wars panel lists your **recent treaties**, and the Wars button
 shows how many wars you're in. A nation that loses all its land has **fallen** ("X has fallen
 to Y"); if it's yours you can keep watching or pick another nation to guide.
@@ -595,8 +606,10 @@ to Y"); if it's yours you can keep watching or pick another nation to guide.
 
 The numbers are in `"ai"` in `public/data/eras/1500-sim.json`.
 
-**On the map**, every war has crossed swords at the middle of its front (big and red when
-it's yours), and the armies stand on the fronts they were sent to.
+**On the map**, crossed swords mark a breach, contested shore or shared border.
+Click the opponent's flag above the map to visit the fighting. The score belongs to
+that war and the area shows your own land gains minus losses in its battles this month.
+Use **›** to switch wars. When the opposing sides have no front the flag opens **Wars**.
 
 **Animations** keep the map moving between the monthly ticks, at any speed:
 
@@ -605,7 +618,7 @@ it's yours), and the armies stand on the fronts they were sent to.
 - Every battle has a small **bar** under its swords showing who's winning. Each month it
   **flashes** with sparks and smoke, the armies there **lunge** at each other, and for your
   own battles (or the nation whose Army section is open) the troops each side lost **float
-  up** in its colour.
+  up** in its colour. At higher speeds nearby ticks combine into a single loss count per side.
 - **Ripples** spread from where something happened: a war declared (red, at the defender's
   capital), a peace signed (white), a nation fallen (dark), one of your buildings finished
   (gold).

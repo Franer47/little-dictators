@@ -133,9 +133,11 @@ export class Placement {
 
   private bar = document.createElement("div");
   private list = document.createElement("aside");
-  private frontBar = document.createElement("button");
+  private frontBar = document.createElement("div");
+  private locateFront = document.createElement("button");
+  private nextFront = document.createElement("button");
   private warLocations: ReturnType<typeof findFronts>["wars"] = [];
-  private lastArea?: { id: number; month: number; km: number; delta: number };
+  private selectedWar?: number;
 
   constructor(private opts: PlacementOptions) {
     const { map, data } = opts;
@@ -554,7 +556,7 @@ export class Placement {
     this.layer.clear();
     this.frontBar.hidden = true;
     this.listOpen = false;
-    this.lastArea = undefined;
+    this.selectedWar = undefined;
     this.nations.length = 0;
     this.ui.setSpeed(0);
     this.world = this.newWorld();
@@ -619,8 +621,8 @@ export class Placement {
     const colorOf = (id: number): string => this.nations[id - 1]?.color ?? "#888";
     for (const b of w.battles) {
       const px = [...(fronts.byPair.get(b.a * 65536 + b.d) ?? []), ...(fronts.byPair.get(b.d * 65536 + b.a) ?? [])];
-      if (!px.length) continue;
-      const at = middleOf(this.opts.map, px);
+      if (!px.length && b.at === undefined) continue;
+      const at = b.at ?? middleOf(this.opts.map, px);
       this.battleAt.set(`${b.a}-${b.d}`, at);
       const lean = 0.5 + (b.winner === b.a ? b.edge : b.winner === b.d ? -b.edge : 0) / 2;
       battles.push({ x: at % this.opts.map.width, y: Math.floor(at / this.opts.map.width), colorA: colorOf(b.a), colorD: colorOf(b.d), lean, mine: b.a === w.mineId || b.d === w.mineId });
@@ -770,7 +772,8 @@ export class Placement {
       const x = at % width;
       const y = Math.floor(at / width);
       const near = [b.a, b.d].some((id) => id === mine || id === this.army.nation);
-      this.effects.clash(x, y, [{ amount: b.lostA, color: colorOf(b.a) }, { amount: b.lostD, color: colorOf(b.d) }], near);
+      this.effects.clash(b.a * 65536 + b.d, x, y,
+        [{ amount: b.lostA, color: colorOf(b.a) }, { amount: b.lostD, color: colorOf(b.d) }], near, this.ui.speed > 1);
       this.armyLayer.lungeAt(b.a, b.d, x, y);
       this.armyLayer.lungeAt(b.d, b.a, x, y);
     }
@@ -874,7 +877,11 @@ export class Placement {
   /** The corner panel's numbers, if it shows a nation. */
   private refreshShownPanel(): void {
     const sheet = this.shownId ? this.sheets[this.shownId - 1] : undefined;
-    if (sheet) updateNationPanelStats(sheet, this.opts.stats, this.world.markets[this.shownId - 1]?.wonder);
+    const holding = this.territory.holding(this.shownId);
+    if (sheet && holding) {
+      const land = landText({ rolled: holding.rolledArea, target: holding.targetArea, actual: holding.area }, this.opts.wheels);
+      updateNationPanelStats(sheet, this.opts.stats, this.world.markets[this.shownId - 1]?.wonder, land);
+    }
   }
 
   /** Moves the camera to a nation (e.g. from the news) and opens it. */
@@ -1034,27 +1041,33 @@ export class Placement {
     this.updateFrontBar();
   }
 
-  /** The figure is the country's net change over the month, across all its fronts. */
+  /** Only count the player's own gains and losses in this war this month. */
   private updateFrontBar(): void {
     const w = this.world;
     const id = w.mineId;
     const wars = id ? w.warsOf(id) : [];
-    const km = this.territory.holding(id)?.area ?? 0;
-    const last = this.lastArea;
-    const delta = last?.id !== id || !wars.length ? 0 : last.month === w.absMonth ? last.delta : km - last.km;
-    this.lastArea = { id, month: w.absMonth, km, delta };
     this.frontBar.hidden = !wars.length || !w.alive(id) || this.bar.hidden;
     if (this.frontBar.hidden) return;
-    const war = wars[0];
+    const index = Math.max(0, wars.findIndex(war => war.id === this.selectedWar));
+    const war = wars[index];
+    this.selectedWar = war.id;
+    this.nextFront.hidden = wars.length < 2;
+    this.nextFront.textContent = `${index + 1}/${wars.length} ›`;
+    let delta = 0;
+    for (const b of w.battles) {
+      if (b.warId === war.id && (b.a === id || b.d === id)) delta += b.winner === id ? b.area : -b.area;
+    }
     const attacking = war.attackers.includes(id);
     const score = Math.round(attacking ? war.score : -war.score);
-    const other = (attacking ? war.defenders : war.attackers).find(n => w.alive(n));
+    const front = this.warLocations.find(f => f.id === war.id);
+    const other = (attacking ? front?.defender : front?.attacker)
+      ?? (attacking ? war.defenders : war.attackers).find(n => w.alive(n));
     const opponent = other && this.nations[other-1];
     const flag = opponent ? `<svg class="realm-flag" viewBox="0 0 22 13" aria-hidden="true">${heraldry(opponent.nation, opponent.color)}</svg>` : "";
     const area = Math.round(delta);
     const change = area ? `${area > 0 ? "+" : ""}${area.toLocaleString("en-US")} km²` : "Holding";
-    this.frontBar.title = `${war.name} · Net monthly land change across all fronts. Click to locate the front.`;
-    this.frontBar.innerHTML = `${flag}<span>${escapeHtml(other ? w.name(other) : war.name)}</span>
+    this.locateFront.title = `${war.name} · Your land change this month in this war. ${front ? "Click to locate the front." : "No shared front. Click to open Wars."}`;
+    this.locateFront.innerHTML = `${flag}<span>${escapeHtml(other ? w.name(other) : war.name)}</span>
       <b>Score ${score > 0 ? "+" : ""}${score}</b>
       <strong class="${area > 0 ? "gain" : area < 0 ? "loss" : ""}">${change}</strong>
       <i style="width:${Math.max(0, Math.min(100, 50 + score/2))}%"></i>`;
@@ -1189,11 +1202,18 @@ export class Placement {
       </footer>`;
     this.frontBar.id = "front-bar";
     this.frontBar.hidden = true;
-    this.frontBar.addEventListener("click", () => {
+    this.nextFront.title = "Next war";
+    this.nextFront.setAttribute("aria-label", "Next war");
+    this.frontBar.append(this.locateFront, this.nextFront);
+    this.frontBar.addEventListener("click", (event) => {
       const wars = this.world.warsOf(this.world.mineId);
       if (!wars.length) return;
-      const war = wars[0];
-      const front = this.warLocations.find(f => f.id === war.id);
+      if (event.target === this.nextFront) {
+        const index = wars.findIndex(war => war.id === this.selectedWar);
+        this.selectedWar = wars[(index + 1) % wars.length].id;
+        this.updateFrontBar();
+      }
+      const front = this.warLocations.find(f => f.id === this.selectedWar);
       if (!front) return this.ui.setPanel("wars");
       this.cameraMove?.stop();
       this.cameraMove = tweenCamera(this.opts.camera, {x: front.x + 0.5, y: front.y + 0.5, zoom: 7},

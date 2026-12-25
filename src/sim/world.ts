@@ -104,6 +104,11 @@ export interface War {
 
 /** A front where armies fought this month: the two sides, who pushed (0 = nobody), by how much (0..1), and the troops each side lost there. */
 export interface Battle {
+  warId: number;
+  /** Land transferred during this battle, in square kilometres. */
+  area: number;
+  /** Centre of the advance or the contested shore for a blocked landing. */
+  at?: number;
   a: number;
   d: number;
   winner: number;

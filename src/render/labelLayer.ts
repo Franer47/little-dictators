@@ -134,14 +134,33 @@ export class LabelLayer implements MapOverlay {
           const height = h*Math.cos(angle) + w*Math.abs(Math.sin(angle));
           const gap = height/2 + 9;
           const candidates = mine ? [0, gap, gap+24, -gap, -gap-24, gap+48] : [0, Math.min(gap, extent/4), -Math.min(gap, extent/4)];
-          const shift = candidates.find(d => !taken.some((b, index) => {
+          const shift = candidates.find(d => y + d >= height/2 && y + d <= screenH - height/2 && !taken.some((b, index) => {
             const pad = index < reserved ? 6 : spacing;
             return Math.abs(b.x - x) < (b.width + width)/2 + pad && Math.abs(b.y - y - d) < (b.height + height)/2 + pad;
           }));
           if (shift === undefined && !mine) continue;
-          const cy = y + (shift ?? gap);
+          const cy = y + (shift ?? (y > screenH/2 ? -gap : gap));
           taken.push({ x, y: cy, width, height });
           ctx.save();
+          // At atlas scale a banner may have to sit outside a small country.
+          // Keep its geographical anchor visible beneath the landmark.
+          if (mine && Math.abs(cy - y) > extent/2 && Math.abs(cy - y) > height/2 + 5) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x, cy - Math.sign(cy - y) * height/2);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#291e20";
+            ctx.stroke();
+            ctx.lineWidth = 1.3;
+            ctx.strokeStyle = "#ffda80";
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(x, y, 3, 0, 2*Math.PI);
+            ctx.fillStyle = "#ffda80";
+            ctx.fill();
+            ctx.strokeStyle = "#291e20";
+            ctx.stroke();
+          }
           ctx.translate(x, cy);
           ctx.rotate(angle);
           if (flag) {

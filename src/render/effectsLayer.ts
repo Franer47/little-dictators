@@ -55,6 +55,8 @@ interface Particle {
 }
 
 interface FloatText {
+  front: number;
+  amount: number;
   x: number;
   y: number;
   text: string;
@@ -101,15 +103,15 @@ export class EffectsLayer implements MapOverlay {
   }
 
   /** A battle this month at (x, y) map pixels: sparks, smoke and the losses floating up. */
-  clash(x: number, y: number, lost: { amount: number; color: string }[], showNumbers: boolean): void {
+  clash(front: number, x: number, y: number, lost: { amount: number; color: string }[], showNumbers: boolean, fast: boolean): void {
     const now = performance.now();
     if (this.particles.length < MAX_PARTICLES) {
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < (fast ? 3 : 9); k++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 0.03 + Math.random() * 0.06;
         this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.02, t0: now + Math.random() * 250, life: SPARK_MS, kind: "spark", size: 1.5 + Math.random() * 1.5 });
       }
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < (fast ? 1 : 3); k++) {
         const a = Math.random() * Math.PI * 2;
         this.particles.push({ x, y, vx: Math.cos(a) * 0.006, vy: -0.01 - Math.random() * 0.008, t0: now + k * 120, life: SMOKE_MS, kind: "smoke", size: 5 + Math.random() * 4 });
       }
@@ -117,7 +119,14 @@ export class EffectsLayer implements MapOverlay {
     if (showNumbers)
       lost.forEach((l, k) => {
         if (l.amount < 1) return;
-        this.texts.push({ x, y, text: `−${compactNumber(Math.round(l.amount), ["K", "M", "B"])}`, color: l.color, t0: now + k * 150, dx: k === 0 ? -16 : 16 });
+        const dx = k === 0 ? -19 : 19;
+        // At high speed several ticks fit into one animation. Combine losses
+        // from the same side for a short burst instead of stacking labels.
+        const recent = fast && this.texts.find(f => f.front === front && f.dx === dx && now - f.t0 < 850);
+        const amount = l.amount + (recent ? recent.amount : 0);
+        const text = `−${compactNumber(Math.round(amount), ["K", "M", "B"])}`;
+        if (recent) Object.assign(recent, { amount, text, x, y });
+        else this.texts.push({ front, amount, x, y, text, color: l.color, t0: now + k * 100, dx });
       });
     this.requestRender();
   }

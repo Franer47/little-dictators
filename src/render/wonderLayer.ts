@@ -38,6 +38,12 @@ export class WonderLayer implements MapOverlay {
     if (!mapDisplay.wonders || zoom < 0.6) return;
     const w = this.world();
     const mine = w.mineId;
+    // Give the contested area to the front, especially when defending a small capital.
+    const fighting = new Set<number>();
+    for (const b of w.battles) if (b.a === mine || b.d === mine) {
+      fighting.add(b.a);
+      fighting.add(b.d);
+    }
     const active = !v.reducedEffects && this.animate();
     const width = v.mapWidth;
     const wraps = w.opts.map.wraps;
@@ -54,8 +60,9 @@ export class WonderLayer implements MapOverlay {
       if (!pixels?.length) return;
       const key = roll.sliceId as WonderId;
       const own = id === mine;
-      const size = own ? Math.min(114, 24 + zoom * 17) : Math.min(72, zoom * 6);
-      const name = own && zoom >= 2.5 ? wonderNames[key] : "";
+      const small = fighting.has(id) && mapDisplay.armies;
+      const size = small ? Math.min(32, zoom * 5) : own ? Math.min(114, 24 + zoom * 17) : Math.min(72, zoom * 6);
+      const name = own && !small && zoom >= 2.5 ? wonderNames[key] : "";
       const box = name ? Math.max(size, ctx.measureText(name).width + 18) : size;
       const at = wonderAnchor(pixels, width, wraps);
       const x = at % width, y = Math.floor(at / width);
@@ -67,7 +74,7 @@ export class WonderLayer implements MapOverlay {
         if (cx < -box || cx > v.screenWidth/v.dpr + box) continue;
         if (this.occupied.some(p => Math.abs(cx-p.x) < (p.width+box)/2+5 && Math.abs(cy-p.y) < (p.height+size)/2+10)) continue;
         this.occupied.push({ x:cx, y:cy, width:box, height:size+32 });
-        if (own && key === "factory" && zoom >= 2.5 && !v.reducedEffects) {
+        if (own && !small && key === "factory" && zoom >= 2.5 && !v.reducedEffects) {
           ctx.save();
           ctx.strokeStyle = "#ffe5a5d4";
           ctx.lineWidth = 1.8;

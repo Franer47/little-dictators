@@ -10,18 +10,21 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   banners, political colours and terrain. Your standard has a gold crossbar.
   Flags carry the same emblems as the country cards and give towns and wonders space.
 - Show or hide country names, towns, wonders, armies and borders independently.
+
 ### Main menu and settings
 - Open the campaign atlas from a new title screen with an engraved globe drawn
   from Earth's terrain. Continue still returns directly to your saved game.
 - Settings on the title screen and the in-game gear remember map style, visible
   layers, news, compact controls and reduced effects on this device.
+
 ### Campaign controls
 - Switch map styles, find your country or hide the interface from the map toolbar.
   Press Home to return to your own country, H for a clear view and Escape for settings.
 - Search the world rankings by name or compare land, GDP, population and armies.
   Select a result to fly to it. The nation list, diplomacy and map use the same flags.
-- During war the front indicator shows the score and your net monthly land change.
-  Click it to visit the front. The game pauses while settings are open.
+- Click the enemy flag to find the fighting. Switch wars to see the score and
+  your monthly gains or losses in each war. Settings pause the campaign.
+
 ### Moving borders
 - Attacks widen a breach and close pockets before pushing farther inland. Marked
   goals guide the advance. Mountain passes and prepared defences take longer.
@@ -29,6 +32,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   an ocean. Separate territories survive surrender until an army reaches them.
 - Follow simultaneous fronts by their moving light and fading country colours.
   A peace signed while paused now shows its gains in order from the border.
+- Battle markers follow actual breaches and landings, including those by allies.
+  Landmark icons shrink during nearby fighting. Faster speeds group casualty counts.
 
 ### National wonders
 - A country's card now shows its wonder and whether it has its matching site.

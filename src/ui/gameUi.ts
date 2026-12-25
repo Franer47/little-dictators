@@ -744,6 +744,8 @@ export class GameUi {
         <li><b>Check your ability</b> on the bottom right. A workshop, a school or a war can awaken it. Hover over a stat to see what changed.</li>
         <li><b>Right-click</b> a neighbour for diplomacy. In <b>Army</b>, recruit divisions for ✦${c.recruit} each. Training, morale and terrain help smaller forces hold a border.</li>
         <li><b>Wars</b> lets you declare war for ✦${c.declareWar} or negotiate peace. Keep the towns and buildings on land you win. Rapid expansion can unite your neighbours against you.</li>
+        <li>Click the enemy flag above the map to find the fighting. Use <b>›</b> to switch wars. Paint a <b>War goal</b> to steer your advance.</li>
+        <li><b>Home</b> finds your country, <b>F</b> fits the world and <b>H</b> hides the panels. Choose map layers under <b>Settings</b>.</li>
       </ol>
       <p class="gd-small">Influence ✦ grows each month. The game saves yearly in this browser. Choose Continue on the start screen to return.</p>
       <div class="gd-actions"><button type="button" class="gp-btn primary" data-dlg="close">Got it</button></div></div>`;

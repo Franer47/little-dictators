@@ -12,7 +12,7 @@ export interface Fronts {
   byNation: Map<number, number[]>;
   /** By id × 65536 + enemy: id's pixels that touch that enemy (where its armies on that front stand). */
   byPair: Map<number, number[]>;
-  /** Each war's front, for the swords on the map: the middle pixel, and the two leaders. */
+  /** The main action in each war, prioritising the player's own battles. */
   wars: { id: number; x: number; y: number; attacker: number; defender: number; mine: boolean }[];
 }
 
@@ -39,8 +39,6 @@ export function findFronts(map: GameMap, territory: Territory, w: World): Fronts
   const owner = territory.owner;
   const byNation = new Map<number, number[]>();
   const byPair = new Map<number, number[]>();
-  // Pixels along the front between each pair (for the swords): key a*65536+b with a < b.
-  const pairPixels = new Map<number, number[]>();
   for (const [id, foes] of enemies) {
     const holding = territory.holding(id);
     if (!holding) continue;
@@ -54,16 +52,11 @@ export function findFronts(map: GameMap, territory: Territory, w: World): Fronts
         if (!p) continue;
         const other = owner[p[1] * width + p[0]];
         if (other && foes.has(other)) {
-          front.push(i);
+          if (front.at(-1) !== i) front.push(i);
           const own = id * 65536 + other;
           if (!byPair.has(own)) byPair.set(own, []);
-          byPair.get(own)!.push(i);
-          if (id < other) {
-            const key = id * 65536 + other;
-            if (!pairPixels.has(key)) pairPixels.set(key, []);
-            pairPixels.get(key)!.push(i);
-          }
-          break;
+          const line = byPair.get(own)!;
+          if (line.at(-1) !== i) line.push(i);
         }
       }
     }
@@ -72,14 +65,23 @@ export function findFronts(map: GameMap, territory: Territory, w: World): Fronts
   const mine = w.mineId;
   const wars: Fronts["wars"] = [];
   for (const war of w.wars) {
-    const a = war.attackers[0];
-    const d = war.defenders[0];
-    if (!a || !d) continue;
-    const pixels = pairPixels.get(a < d ? a * 65536 + d : d * 65536 + a);
-    if (!pixels?.length) continue; // they don't touch (a war across the sea)
-    const best = middleOf(map, pixels);
     const involved = [...war.attackers, ...war.defenders].includes(mine);
-    wars.push({ id: war.id, x: best % width, y: (best / width) | 0, attacker: a, defender: d, mine: involved });
+    let priority = -1;
+    let area = -1;
+    let mark: Fronts["wars"][number] | undefined;
+    const fights = w.battles.filter(b => b.warId === war.id);
+    for (const a of war.attackers) for (const d of war.defenders) {
+      const pixels = byPair.get(a * 65536 + d);
+      const battle = fights.find(b => b.a === a && b.d === d);
+      if (!pixels?.length && battle?.at === undefined) continue;
+      const rank = (a === mine || d === mine ? 2 : 0) + (battle ? 1 : 0);
+      if (rank < priority || (rank === priority && (battle?.area ?? 0) <= area)) continue;
+      priority = rank;
+      area = battle?.area ?? 0;
+      const best = battle?.at ?? middleOf(map, pixels!);
+      mark = { id: war.id, x: best % width, y: (best / width) | 0, attacker: a, defender: d, mine: involved };
+    }
+    if (mark) wars.push(mark);
   }
   return { byNation, byPair, wars };
 }

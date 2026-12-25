@@ -11,6 +11,7 @@ import { fieldStrength, frontPower, organizeArmies } from "../src/sim/armies.ts"
 import { parseSimData } from "../src/sim/simData.ts";
 import { fightWars, makePeace, peaceTerms } from "../src/sim/war.ts";
 import { advanceWave, approach } from "../src/sim/occupation.ts";
+import { findFronts } from "../src/sim/fronts.ts";
 import type { Nation } from "../src/game/nation.ts";
 import { World } from "../src/sim/world.ts";
 
@@ -117,6 +118,32 @@ function position(owner: (x: number, y: number) => number, player = 1) {
 function wave(w: World, edge = 0.5): number[] {
   return advanceWave(w, w.wars[0], 1, 2, edge, approach(w, 1, 2)!);
 }
+
+test("the war marker follows an allied participant's actual breach and reports only this war's gains", () => {
+  const w = position(x => x < 20 ? 1 : 2, 1);
+  const { map, territory } = w.opts;
+  fightWars(w);
+  const battle = w.battles[0];
+  assert.equal(battle.warId, w.wars[0].id);
+  assert.ok(battle.area > 0);
+  assert.equal(battle.area, territory.holding(1)!.area - 400);
+  // The nominal leader has no shared border with the defender.
+  w.wars[0].attackers.unshift(3);
+  const [mark] = findFronts(map, territory, w).wars;
+  assert.equal(mark.attacker, 1);
+  assert.ok(mark.mine);
+  assert.equal(mark.y * map.width + mark.x, battle.at);
+});
+
+test("a war across a strait can be located on the target shore before a land front exists", () => {
+  const w = position(x => x < 15 ? 1 : x >= 20 ? 2 : 0, 1);
+  const { map, territory } = w.opts;
+  w.battles = [{ warId: w.wars[0].id, a: 1, d: 2, area: 0, at: 420, lostA: 1, lostD: 1, winner: 0, edge: 0 }];
+  const fronts = findFronts(map, territory, w);
+  assert.equal(fronts.byPair.size, 0);
+  assert.equal(fronts.wars[0].x, 20);
+  assert.equal(fronts.wars[0].y, 10);
+});
 
 test("a straight front grows in connected bands independent of saved holding order", () => {
   const w = position(x => x < 20 ? 1 : 2);

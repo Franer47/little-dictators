@@ -45,7 +45,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
       : `<li><span class="np-fact-name">${escapeHtml(r.resultName)}</span> ${escapeHtml(describeOutcome(r).main)}</li>`)
     .join("");
   const landFact = extras.land
-    ? `<li><span class="np-fact-name">${text("panelLand")}</span> ${escapeHtml(landText(extras.land, data))}</li>`
+    ? `<li><span class="np-fact-name">${text("panelLand")}</span> <span class="np-land">${escapeHtml(landText(extras.land, data))}</span></li>`
     : "";
 
   const created = new Date(nation.record.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
@@ -80,7 +80,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
         ${data.chart ? nationChart(data.chart, nation.record.chart, data.text.chartTitle ?? "") : ""}
         <dl>
           ${nation.record.goldenChance !== undefined ? `<dt>${text("recordGolden")}</dt><dd>${(nation.record.goldenChance * 100).toFixed(1)}%</dd>` : ""}
-          ${extras.land?.actual !== undefined ? `<dt>${text("recordLandTaken")}</dt><dd>${escapeHtml(landText(extras.land, data))}</dd>` : ""}
+          ${extras.land?.actual !== undefined ? `<dt>${text("recordLandTaken")}</dt><dd class="np-land">${escapeHtml(landText(extras.land, data))}</dd>` : ""}
           <dt>${text("recordFirstName")}</dt><dd>${escapeHtml(nation.record.firstName)}</dd>
           <dt>${text("recordEra")}</dt><dd>${escapeHtml(data.eraName)}</dd>
           <dt>${text("recordCreated")}</dt><dd>${escapeHtml(created)}</dd>
@@ -159,10 +159,13 @@ function abilityLine(sheet: StatSheet): string {
  * New numbers for the nation the panel shows (a month passed): only the stats are redrawn, so
  * the panel doesn't jump and a pinned breakdown stays open.
  */
-export function updateNationPanelStats(sheet: StatSheet, data: StatsData, wonder?: Wonder): void {
+export function updateNationPanelStats(sheet: StatSheet, data: StatsData, wonder?: Wonder, land?: string): void {
   const body = document.querySelector<HTMLElement>("#nation-panel .np-stats-body");
   if (!body) return;
   shownSheet = sheet;
+  if (land) for (const field of document.querySelectorAll("#nation-panel .np-land")) {
+    if (field.textContent !== land) field.textContent = land;
+  }
   const boosted = document.querySelector<HTMLElement>("#nation-panel .np-wonder b");
   if (boosted) boosted.hidden = !wonder?.boosted;
   const ability = document.querySelector<HTMLElement>("#nation-panel .np-ability");

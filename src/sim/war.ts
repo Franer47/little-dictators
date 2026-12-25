@@ -11,6 +11,7 @@
 // The numbers are in public/data/eras/<era>-sim.json ("war", "peace").
 
 import { approach, advanceWave, surrenderWave, type Approach } from "./occupation.ts";
+import { middleOf } from "./fronts.ts";
 import { enemiesOf, frontPower } from "./armies.ts";
 import { stabilityEvent } from "./stability.ts";
 import type { War, World } from "./world.ts";
@@ -132,7 +133,10 @@ export function fightWars(w: World): void {
     const current = moved.has(a) || moved.has(d) ? approach(w, winner, loser) : front;
     const taken = current && advance >= rules.deadZone && advance > 0
       ? advanceWave(w, war, winner, loser, advance, current) : [];
-    w.battles.push({ a, d, winner: taken.length ? winner : 0, edge: advance, lostA, lostD });
+    const { map, territory } = w.opts;
+    const area = taken.reduce((sum, i) => sum + territory.areas[Math.floor(i / map.width)], 0);
+    const at = taken.length ? middleOf(map, taken) : current?.crossing ? middleOf(map, current.line) : undefined;
+    w.battles.push({ warId: war.id, area, at, a, d, winner: taken.length ? winner : 0, edge: advance, lostA, lostD });
     if (taken.length) {
       occupy(w, winner, loser, taken);
       moved.add(a);

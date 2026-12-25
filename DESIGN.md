@@ -11,6 +11,12 @@ The player sets policy and issues orders. People decide where to settle and what
 - State policy covers laws, diplomacy, military orders and public investment. Show the treasury cost, political opposition and likely effects before commitment. Delegate routine decisions. Never require placing every home or employer.
 - The top bar answers what changed and why. Drill down from a shortage to its local causes and the actions available. Only interrupt for a time-sensitive decision or an existential threat.
 
+## Following an advance
+
+Make the direction of conquest legible even with the panels hidden. A breach should grow from a shared edge, widen and close pockets. A strait starts with one landing. Each war needs a clear destination on the map and an area change the player can match to the land they just watched change hands. Reveal simultaneous advances together. Keep the simulation monthly and let reduced effects show ownership immediately.
+
+Use the same heraldry on the map, the country card and the war indicator. Prioritise the player's standard at distant zoom. Give battles space when a landmark would cover the front. Keep names, borders and layers adjustable independently.
+
 ## Founding a country
 
 Use 17 founding categories followed by an eighteenth spin for a national wonder. Offer instant completion and three category rerolls. Roll government, national identity, culture, religion, land, density, starting development, economic specialisation, resources, military tradition, society, history, national talent, weakness, unique ability, destiny and golden spin. Keep the creation record immutable after placement. Reforms and events can change the living country.
