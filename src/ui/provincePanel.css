@@ -1,0 +1,52 @@
+.pr-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  color: var(--ink);
+}
+
+.pr-line, .pr-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pr-list {
+  flex-wrap: wrap;
+  max-height: 120px;
+  overflow: auto;
+}
+
+.pr-list button, .pr-line input, .pr-line select {
+  color: var(--ink);
+  background: #241e18;
+  border: 1px solid #766447;
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px;
+  min-width: 0;
+}
+
+.pr-list button {
+  cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pr-list button[aria-pressed="true"] {
+  color: #fff3ac;
+  border-color: #fff3ac;
+  background: #4d3e26;
+}
+
+.pr-list i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+
+.pr-line input, .pr-line select { flex: 1; }
+.pr-line .gp-btn:disabled { cursor: default; opacity: .48; }
+.pr-edit small { color: var(--gold-soft); font-size: 12px; }

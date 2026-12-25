@@ -517,6 +517,14 @@ The menu on the left:
   armies at home stand there, forts go there first), **Develop** (new buildings go there first, and
   your nation builds more farms, markets, workshops and schools), **Erase** (gives back half).
 
+**Provinces** are local divisions of your country. Open **Brushes → Edit provinces**
+to pause and see the proposed borders. Select a province on the map or in the list.
+Use **Split in two** to create another province, **Paint borders** to move land into
+the selected one, or **Absorb** to merge a pair. **Rename** updates the draft.
+**Apply changes** saves it and **Cancel** discards it. Open the editor again after
+a war to see captured land assigned to nearby provinces. Redrawing these borders
+changes how sites and towns are grouped. It leaves ownership and production intact.
+
 **Wars are fought pixel by pixel.** Every month the war score reflects actual attacks
 and resistance on each front, including terrain and stance. The armies involved lose
 troops (fewer when they hold or dig in; the reserve is safe). Along every **front** (two

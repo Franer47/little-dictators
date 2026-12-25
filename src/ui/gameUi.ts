@@ -5,6 +5,9 @@
 // on your pushes. The placement screen (src/ui/placement.ts) is the host.
 
 import "./gamePanels.css";
+import { ProvincePlan } from "../sim/provinces.ts";
+import { ProvinceLayer } from "../render/provinceLayer.ts";
+import { provincePanel } from "./provincePanel.ts";
 import type { PlacementPreview } from "../render/mapRenderer.ts";
 import type { BrushId, BuildingSpec } from "../sim/simData.ts";
 import { money, siteBenefit, type Decision, type GameEvent, type TickResult, type War, type World } from "../sim/world.ts";
@@ -60,6 +63,10 @@ export class GameUi {
   private councilLaw: ReformId | null = null;
   private brush: Brush | null = null;
   private brushSize = 1;
+  private province: ProvincePlan | null = null;
+  private redrawing = false;
+  private radius = 1;
+  readonly provinceLayer = new ProvinceLayer(() => this.province);
   private message: Decision | null = null;
   private discoveriesOpen = false;
   private eventFilter: "near" | "all" = "near";
@@ -134,6 +141,7 @@ export class GameUi {
     this.menu.hidden = !on;
     this.feed.hidden = !on;
     if (!on) {
+      if (this.province) this.setPanel(null);
       this.box.hidden = true;
       this.ctxMenu.hidden = true;
     } else if (this.panel) this.box.hidden = false;
@@ -146,6 +154,7 @@ export class GameUi {
   }
 
   setSpeed(i: number): void {
+    if (this.province && i) return this.toast("Apply or cancel your province edits before starting the clock.");
     this.speed = Math.max(0, Math.min(this.speeds.length, i));
     if (this.speed) this.lastSpeed = this.speed;
     this.acc = 0;
@@ -177,6 +186,12 @@ export class GameUi {
 
   private onKey(e: KeyboardEvent): void {
     if (!this.dialog.hidden) return;
+    if (this.province && e.target instanceof HTMLInputElement && this.box.contains(e.target)) {
+      if (e.isComposing) return;
+      if (e.key === "Enter") this.editProvince("rename");
+      else if (e.key === "Escape") this.editProvince("cancel");
+      return;
+    }
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea") || this.menu.hidden) return;
     if (e.code === "Space") {
       e.preventDefault();
@@ -185,6 +200,7 @@ export class GameUi {
       const n = Number(e.code.slice(5));
       if (n <= this.speeds.length) this.setSpeed(n);
     } else if (e.code === "Escape") {
+      if (this.province) return this.editProvince("cancel");
       if (this.brush) this.pickBrush(null);
       this.ctxMenu.hidden = true;
     }
@@ -225,6 +241,7 @@ export class GameUi {
   // ---------------------------------------------------------------- panels
 
   setPanel(p: Panel): void {
+    if (this.province && p !== "brush") this.endProvinceEdit();
     this.panel = p;
     this.discoveriesOpen = false;
     if (p) this.host.openArmy(0);
@@ -273,6 +290,7 @@ export class GameUi {
         discoveriesHtml(w, this.discoveriesOpen) + (this.discoveriesOpen ? "" : influence + msg + this.buildHtml(w));
     } else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + msg + councilHtml(w, this.councilLaw);
     else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
+    else if (this.province) this.box.innerHTML = header("Provinces", "Administration") + provincePanel(w, this.province, this.redrawing, this.radius);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
 
@@ -398,7 +416,7 @@ export class GameUi {
       .map((r, k) => `<button type="button" class="gp-size${k === this.brushSize ? " on" : ""}" data-size="${k}">${["S", "M", "L", "XL"][k] ?? r}</button>`)
       .join("");
     const active = BRUSHES.find((b) => b.id === this.brush);
-    return `<div class="gp-brushes">${buttons}</div>
+    return `<button type="button" class="gp-btn primary" data-province="open">Edit provinces</button><div class="gp-brushes">${buttons}</div>
       <div class="gp-sizes"><span>Size</span>${sizes}</div>
       <p class="gp-hint">${active ? `${escapeHtml(active.about)} Drag on the map with the left mouse button; the right button still moves the map. Esc puts the brush down.` : "Pick a brush, then paint on the map."}</p>
       <p class="gp-hint">Painted: ${w.paintedOn(w.mineId, 2)} defend and ${w.paintedOn(w.mineId, 3)} develop pixels on your land.</p>`;
@@ -410,6 +428,7 @@ export class GameUi {
     const w = this.host.world();
     const d = el.dataset;
     let decision: Decision | null = null;
+    if (d.province) return this.editProvince(d.province);
     if (d.act === "close") return this.setPanel(null);
     if (d.works) {
       this.discoveriesOpen = d.works === "discoveries";
@@ -449,6 +468,64 @@ export class GameUi {
 
   // ---------------------------------------------------------------- brushes
 
+  private endProvinceEdit(): void {
+    this.province = null;
+    this.redrawing = false;
+    this.host.setPaintHandler(null);
+    this.host.setCursor(null);
+    this.host.requestRender();
+  }
+
+  private editProvince(action: string): void {
+    const w = this.host.world();
+    const live = w.live[w.mineId - 1];
+    if (action === "open") {
+      const holding = w.opts.territory.holding(w.mineId);
+      if (!live?.alive || !holding?.pixels.length || !this.host.canRun()) return;
+      this.pickBrush(null);
+      this.setSpeed(0);
+      this.host.focusNation(w.mineId);
+      this.province = new ProvincePlan(w.opts.map, holding, live.provinces);
+      this.host.setPaintHandler((sx, sy) => {
+        const plan = this.province;
+        const p = this.host.pixelUnder(sx, sy);
+        if (!p || !plan) return true;
+        const i = plan.membership.get(p[1] * plan.map.width + p[0]);
+        if (i === undefined) return true;
+        if (this.redrawing) {
+          if (!plan.paint(...p, this.radius)) return true;
+          this.provinceLayer.invalidate();
+        } else {
+          if (i === plan.selected) return true;
+          plan.selected = i;
+        }
+        this.host.requestRender();
+        this.renderPanel();
+        return true;
+      });
+    } else if (this.province) {
+      const plan = this.province;
+      if (action === "apply" || action === "cancel") {
+        if (action === "apply") {
+          live.provinces = plan.parts;
+          this.host.save();
+        }
+        this.endProvinceEdit();
+      } else if (action === "rename") {
+        if (!plan.rename(this.box.querySelector("input")!.value)) return this.toast("Enter a unique name for this province.");
+      } else if (action === "split") plan.split();
+      else if (action === "merge") plan.merge(Number(this.box.querySelector("select")!.value));
+      else if (action === "paint") this.redrawing = !this.redrawing;
+      else if (action.startsWith("radius-")) this.radius = Number(action.slice(7));
+      else if (action.startsWith("pick-")) plan.selected = Number(action.slice(5));
+      if (plan.parts.length < 2) this.redrawing = false;
+      this.host.setCursor(null);
+    }
+    this.provinceLayer.invalidate();
+    this.host.requestRender();
+    this.renderPanel();
+  }
+
   private pickBrush(b: Brush | null): void {
     this.brush = b;
     if (!b) {
@@ -462,6 +539,10 @@ export class GameUi {
 
   /** The brush outline follows the mouse while a brush is picked. */
   hover(p: [number, number] | null): void {
+    if (this.province && this.redrawing && p) {
+      this.host.setCursor({ radius: this.radius + 0.5, color: "#fff3ac", valid: this.host.ownerAt(...p) === this.host.world().mineId });
+      return;
+    }
     if (!this.brush || !p) return this.host.setCursor(null);
     const meta = BRUSHES.find((b) => b.id === this.brush)!;
     const r = this.host.world().sim.brushes.sizes[this.brushSize] ?? 1;
@@ -484,6 +565,7 @@ export class GameUi {
 
   /** Right-click on the map: the diplomacy menu for the nation there. */
   rightClick(sx: number, sy: number): void {
+    if (this.province) return;
     const w = this.host.world();
     const p = this.host.pixelUnder(sx, sy);
     const id = p ? this.host.ownerAt(...p) : 0;

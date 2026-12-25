@@ -20,6 +20,11 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 - Set taxes and work priorities in Council. Watch grain, iron and tools move across
   peaceful borders. A missing shipment can leave smiths idle or families short of food.
+
+### Campaign preview
+- Open **Brushes → Edit provinces** to split, rename, paint or merge provinces.
+  Inspect their towns, buildings and area while the game is paused. Apply your
+  changes to save the layout. Newly captured land joins nearby provinces.
 - Towns form around local jobs. Zoom in for their names and resident counts. Check
   Population for the largest settlement and GDP for the production bonus. Capturing
   a town brings its residents with it, and older saves can grow towns too.

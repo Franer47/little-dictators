@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { ProvincePlan } from "../src/sim/provinces.ts";
 import type { Nation } from "../src/game/nation.ts";
 import { parseStatsData } from "../src/game/stats.ts";
 import { Territory } from "../src/game/territory.ts";
@@ -139,6 +140,44 @@ test("the AI passes a funded charter for its own country and leaves the player i
   assert.equal(w.live[0].politics, undefined);
   assert.deepEqual(w.live[1].politics?.laws, ["guilds"]);
   assert.equal(w.sheets[1].stats.trade.value, before + 12);
+});
+
+test("province edits preserve assets, survive saves and follow new borders", () => {
+  const w = scenario();
+  const { territory, map } = w.opts;
+  const west = territory.holding(1)!;
+  const before = structuredClone(w.serialize());
+  const owners = territory.owner.slice();
+  const draft = new ProvincePlan(map, west);
+  assert.equal(draft.parts.length, 2);
+  draft.split();
+  assert.equal(draft.parts.length, 3);
+  assert.ok(!draft.rename("Province 1"));
+  assert.ok(draft.rename("  River Gate  "));
+  const selected = draft.parts[draft.selected];
+  const other = draft.parts.find((p) => p !== selected && p.pixels.length >= 2)!;
+  const i = other.pixels[0];
+  assert.ok(draft.paint(i % 6, Math.floor(i / 6), 0));
+  assert.equal(draft.membership.get(i), draft.selected);
+  assert.equal(draft.paint(3, 0, 1), false);
+  draft.merge(0);
+  assert.equal(draft.parts.length, 2);
+  assert.equal(draft.parts[draft.selected].name, "River Gate");
+  assert.deepEqual(w.serialize(), before);
+  assert.deepEqual(territory.owner, owners);
+  w.live[0].provinces = draft.parts;
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  const plan = new ProvincePlan(map, west, restored.live[0].provinces);
+  assert.deepEqual(plan.parts, draft.parts);
+  plan.split();
+  assert.deepEqual(restored.live[0].provinces, draft.parts);
+  restored.transferLand([3], 1);
+  restored.transferLand([0], 2);
+  const borders = new ProvincePlan(map, territory.holding(1)!, restored.live[0].provinces);
+  assert.equal(borders.membership.has(0), false);
+  assert.equal(borders.membership.has(3), true);
+  assert.deepEqual(borders.parts.flatMap(p => Array.from(p.pixels)).sort(), Array.from(territory.holding(1)!.pixels).sort());
 });
 
 test("council policies change public support, taxes and jobs, then survive a reload", () => {

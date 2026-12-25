@@ -8,6 +8,7 @@
 // The nation may still say no, and says why.
 
 import { settle, transferResidents, urbanPopulation, urbanProductivity, type Settlement } from "./settlements.ts";
+import type { Province } from "./provinces.ts";
 import type { GameMap } from "../map/gameMap.ts";
 import type { Nation } from "../game/nation.ts";
 import { nationalAbility } from "../game/ability.ts";
@@ -60,6 +61,8 @@ export interface NationLive {
   sites: { id: string; at: number }[];
   /** Residents are a subset of population. Older saves start with no towns. */
   towns?: Settlement[];
+  /** Player-edited boundaries. Reconcile against the holding when opening the editor. */
+  provinces?: Province[];
   divisions: DivisionLive[];
   /** Morale points lost to recent casualties. Older saves start without a penalty. */
   fatigue?: number;

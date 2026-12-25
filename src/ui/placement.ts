@@ -183,6 +183,7 @@ export class Placement {
       save: () => void this.save(),
       requestRender: () => this.opts.requestRender(),
     });
+    opts.renderer.overlays.push(this.ui.provinceLayer);
   }
 
   private newWorld(): World {
@@ -416,6 +417,7 @@ export class Placement {
    */
   private async fill(): Promise<void> {
     if (this.state === "wheel" || this.state === "filling") return;
+    this.ui.setPanel(null);
     this.finishGrowth();
     this.state = "filling";
     this.opts.renderer.preview = null;
@@ -532,6 +534,7 @@ export class Placement {
 
   private clear(): void {
     if (this.state === "wheel" || this.state === "filling") return;
+    this.ui.setPanel(null);
     this.growth = null;
     this.territory.clear();
     this.layer.clear();
