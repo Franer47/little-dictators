@@ -42,6 +42,11 @@ export class TerritoryLayer {
     this.colors[id] = hexToRgb(hex);
   }
 
+  /** Visible ownership can lag simulation ownership while a front is moving. */
+  shownOwner(i: number): number {
+    return this.shown[i];
+  }
+
   /** Shows these pixels with their owner from the ownership grid (the growth animation calls this in steps). */
   reveal(indices: ArrayLike<number>, from = 0, to = indices.length): void {
     const { width } = this.map;

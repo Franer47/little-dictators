@@ -105,8 +105,9 @@ export class Placement {
   private borders: Borders | null = null;
   /** Land changed hands since the names and flag positions were last worked out. */
   private mapDirty = false;
-  /** Conquered pixels being drawn a few at a time through the month (one list per conqueror). */
-  private creep: { owner: number; pixels: number[]; done: number; start: number; ms: number }[] = [];
+  /** One reveal per front so two simultaneous attacks can progress together. */
+  private creep: { owner: number; from: number; pixels: number[]; done: number; start: number; ms: number }[] = [];
+  private creepRequest = 0;
   /** The nation whose Army section is open (0 = closed), its selected army and the last answer. */
   private army: { nation: number; selected: number | null; message: { ok: boolean; text: string } | null } = { nation: 0, selected: null, message: null };
   private layer: TerritoryLayer;
@@ -548,6 +549,7 @@ export class Placement {
     if (this.state === "wheel" || this.state === "filling") return;
     this.ui.setPanel(null);
     this.growth = null;
+    this.stopWaves();
     this.territory.clear();
     this.layer.clear();
     this.frontBar.hidden = true;
@@ -727,6 +729,9 @@ export class Placement {
 
   /** After a month passed: repaint land that changed hands, then the numbers and screens. */
   private afterTick(r: TickResult): void {
+    const mine = this.world.mineId;
+    const mineChanged = r.changedPixels.some(i => this.territory.owner[i] === mine || this.layer.shownOwner(i) === mine)
+      || r.events.some(e => e.kind === "peace" && e.nations.includes(mine));
     if (r.changedPixels.length) {
       this.creepIn(r.changedPixels);
       this.paintLayer.update(r.changedPixels);
@@ -737,8 +742,6 @@ export class Placement {
     // On a big map (the 6000-wide one) that look takes a few hundred ms, as does the stat
     // survey the month itself does every third month, so there it comes the month after, not
     // in the same frame.
-    const mine = this.world.mineId;
-    const mineChanged = r.changedPixels.some((i) => this.territory.owner[i] === mine) || r.events.some((e) => e.kind === "peace" && e.nations.includes(mine));
     const refreshMonth = this.territory.pixelScale > 1 ? 1 : 0;
     if (this.mapDirty && (mineChanged || this.world.month % 3 === refreshMonth)) {
       this.mapDirty = false;
@@ -789,37 +792,67 @@ export class Placement {
     this.creep = [];
     const speed = this.ui?.speed ?? 0;
     const clock = this.opts.sim.clock;
-    // Spread over the whole month, so the border keeps moving instead of jumping.
-    const ms = speed ? (clock.msPerMonth / clock.speeds[speed - 1]) * 0.97 : 0;
-    if (!ms || this.opts.reducedMotion) {
+    // Peace signed while paused still plays once. Reduced motion is immediate.
+    const ms = speed ? (clock.msPerMonth / clock.speeds[speed - 1]) * 0.9 : 540;
+    if (this.opts.reducedMotion) {
       this.layer.reveal(pixels);
       return;
     }
-    // One list per conqueror, in the order it took them (front first).
-    const byOwner = new Map<number, number[]>();
-    for (const i of pixels) {
-      const o = this.territory.owner[i];
-      if (!byOwner.has(o)) byOwner.set(o, []);
-      byOwner.get(o)!.push(i);
-    }
     const start = performance.now();
-    for (const [owner, list] of byOwner) this.creep.push({ owner, pixels: list, done: 0, start, ms });
-    requestAnimationFrame(this.creepFrame);
+    const byFront = new Map<number, number[]>();
+    for (const i of new Set(pixels)) {
+      const owner = this.territory.owner[i];
+      const from = this.layer.shownOwner(i);
+      if (owner === from) continue;
+      const key = owner * 65536 + from;
+      let list = byFront.get(key);
+      if (!list) {
+        list = [];
+        byFront.set(key, list);
+        this.creep.push({ owner, from, pixels: list, done: 0, start, ms });
+      }
+      list.push(i);
+    }
+    if (!this.creepRequest) this.creepRequest = requestAnimationFrame(this.creepFrame);
+  }
+
+  private stopWaves(): void {
+    cancelAnimationFrame(this.creepRequest);
+    this.creepRequest = 0;
+    this.creep = [];
+    this.effects.reset();
   }
 
   private creepFrame = (now: number): void => {
+    this.creepRequest = 0;
+    const { map } = this.opts;
+    const mine = this.world.mineId;
+    let changed = false;
     for (const c of this.creep) {
-      const upTo = Math.min(c.pixels.length, Math.ceil(((now - c.start) / c.ms) * c.pixels.length));
+      const t = Math.max(0, Math.min(1, (now - c.start) / c.ms));
+      const eased = t * (0.5 + t * (1.5 - t));
+      const upTo = Math.ceil(eased * c.pixels.length);
       if (upTo > c.done) {
         this.layer.reveal(c.pixels, c.done, upTo);
-        // The newly taken land glows in its conqueror's colour for a moment.
-        this.effects.glow(c.pixels.slice(c.done, upTo), this.nations[c.owner - 1]?.color ?? "#ffffff");
+        const next = c.pixels.slice(c.done, upTo);
+        const facing = (x: number, y: number) => {
+          const p = map.normalize(x, y);
+          return p && this.layer.shownOwner(p[1] * map.width + p[0]) === c.from;
+        };
+        const edges = Uint8Array.from(next, (i) => {
+          const x = i % map.width;
+          const y = Math.floor(i / map.width);
+          return (facing(x, y - 1) ? 1 : 0) | (facing(x + 1, y) ? 2 : 0)
+            | (facing(x, y + 1) ? 4 : 0) | (facing(x - 1, y) ? 8 : 0);
+        });
+        this.effects.glow(next, this.nations[c.owner - 1]?.color ?? "#ffffff", edges, c.owner === mine || c.from === mine);
         c.done = upTo;
+        changed = true;
       }
     }
     this.creep = this.creep.filter((c) => c.done < c.pixels.length);
-    this.opts.requestRender();
-    if (this.creep.length) requestAnimationFrame(this.creepFrame);
+    if (changed) this.opts.requestRender();
+    if (this.creep.length) this.creepRequest = requestAnimationFrame(this.creepFrame);
   };
 
   /** After a push (build, recruit, war…): the same, without a month passing. */
@@ -890,6 +923,7 @@ export class Placement {
 
   /** Continues a saved game: the land, the nations and the running world. */
   restore(save: GameSave): void {
+    this.stopWaves();
     this.territory.restore(save.owner, save.nations);
     this.nations.length = 0;
     save.nations.forEach((n, k) => {

@@ -9,7 +9,9 @@ import { GameMap } from "../src/map/gameMap.ts";
 import { Terrain } from "../src/map/terrain.ts";
 import { fieldStrength, frontPower, organizeArmies } from "../src/sim/armies.ts";
 import { parseSimData } from "../src/sim/simData.ts";
-import { fightWars } from "../src/sim/war.ts";
+import { fightWars, makePeace, peaceTerms } from "../src/sim/war.ts";
+import { advanceWave, approach } from "../src/sim/occupation.ts";
+import type { Nation } from "../src/game/nation.ts";
 import { World } from "../src/sim/world.ts";
 
 const data = (name: string) => JSON.parse(readFileSync(new URL(`../public/data/${name}.json`, import.meta.url), "utf8"));
@@ -96,4 +98,105 @@ test("two entrenched sides cannot farm war score or take land", () => {
   assert.equal(w.wars[0].score, 0);
   assert.equal(w.battles.length, 0);
   assert.equal(w.takeChanged().length, 0);
+});
+
+function position(owner: (x: number, y: number) => number, player = 1) {
+  const w = neighbours();
+  const { map, territory } = w.opts;
+  const owners = Uint16Array.from(map.terrain, (_, i) => owner(i % map.width, Math.floor(i / map.width)));
+  for (let i = 0; i < owners.length; i++) if (!owners[i]) map.terrain[i] = Terrain.Ocean;
+  territory.areas.fill(1);
+  territory.restore(owners, [1, 2].map((id) => {
+    const i = owners.indexOf(id);
+    w.opts.nations.push({ nation: { name: "Country " + id } as Nation, mine: player === id, color: "#ffff00" });
+    return { start: [i % map.width, Math.floor(i / map.width)], targetArea: 1, rolledArea: 1 };
+  }));
+  return w;
+}
+
+function wave(w: World, edge = 0.5): number[] {
+  return advanceWave(w, w.wars[0], 1, 2, edge, approach(w, 1, 2)!);
+}
+
+test("a straight front grows in connected bands independent of saved holding order", () => {
+  const w = position(x => x < 20 ? 1 : 2);
+  const order = wave(w);
+  assert.equal(order.length, 10);
+  assert.ok(order.every(i => i % 40 === 20));
+  assert.ok(order.every((i, k) => !k || order.slice(0, k).some(j => Math.abs(i - j) === 40)));
+  w.opts.territory.holding(2)!.pixels.reverse();
+  assert.deepEqual(wave(w), order);
+  for (let turn = 0; turn < 10; turn++) {
+    const pixels = wave(w);
+    w.transferLand(pixels, 1);
+    const widths = Array.from({ length: 20 }, (_, y) => w.opts.territory.owner.slice(y * 40, y * 40 + 40).indexOf(2));
+    assert.ok(Math.max(...widths) - Math.min(...widths) <= 2, widths.join(","));
+  }
+});
+
+test("war goals choose the breach without carving a tunnel, and pockets fill first", () => {
+  const w = position(x => x < 20 ? 1 : 2);
+  const goal = 40 * 4 + 20;
+  w.paint[goal + 14] = 1;
+  assert.equal(wave(w, 0.5)[0], goal);
+  w.paint.fill(1, goal, goal + 20);
+  const taken = wave(w, 0.8);
+  assert.equal(taken[0], goal);
+  assert.ok(taken.every(i => i % 40 <= 21));
+  const pocket = position((x, y) => x === 4 && y === 4 || x >= 20 ? 2 : 1);
+  assert.equal(wave(pocket)[0], 164);
+});
+
+test("tiny fortified mountain holdings resist a rush, but accumulated pressure can take a pass", () => {
+  const w = position((x, y) => x === 20 && y === 10 ? 2 : 1, 2);
+  const pass = 420;
+  w.paint[pass] = 2;
+  w.opts.map.terrain[pass] = Terrain.Mountains;
+  for (let month = 0; month < 10; month++) assert.deepEqual(wave(w, 1), []);
+  assert.deepEqual(wave(w, 1), [pass]);
+  const flat = position((x, y) => x === 20 && y === 10 ? 2 : 1);
+  assert.deepEqual(wave(flat, 1), []);
+  assert.deepEqual(wave(flat, 1), [pass]);
+});
+
+test("one beachhead opens across short straits, unreachable forces cannot hurt or annex an island", () => {
+  const w = position(x => x < 15 ? 1 : x >= 20 ? 2 : 0);
+  const landing = wave(w, 1);
+  assert.equal(landing.length, 1);
+  assert.equal(landing[0] % 40, 20);
+  w.transferLand(landing, 1);
+  assert.equal(approach(w, 1, 2)?.crossing, false);
+  assert.ok(wave(w, 1).every(i => Math.abs(Math.floor(i / 40) - Math.floor(landing[0] / 40)) <= 2));
+  const remote = position(x => x < 24 ? 1 : x > 37 ? 2 : 0);
+  assert.equal(approach(remote, 1, 2), undefined);
+  fightWars(remote);
+  assert.equal(remote.battles.length, 0);
+  assert.equal(remote.wars[0].score, 0);
+  remote.wars[0].score = 100;
+  assert.notEqual(peaceTerms(remote, remote.wars[0]).kind, "annex");
+  remote.opts.map.meta.wrapX = true;
+  assert.ok(wave(remote).every(i => i % 40 === 39));
+});
+
+test("peace hands over only connected land in frontier order, with sites, painted goals and people", () => {
+  const w = position(x => x < 30 ? 1 : x < 33 || x === 39 ? 2 : 0);
+  const war = w.wars[0];
+  war.score = 95;
+  w.live[1].sites.push({ id: "farm", at: 32 });
+  w.live[1].buildings.farm = 1;
+  w.paint[32] = 1;
+  const before = w.live[0].population + w.live[1].population;
+  const terms = peaceTerms(w, war);
+  assert.equal(terms.partial, true);
+  assert.equal(terms.km, 60);
+  assert.equal(w.opts.territory.owner[32], 2);
+  makePeace(w, war);
+  const changed = w.takeChanged();
+  assert.equal(changed.length, 60);
+  assert.ok(changed.every((i, index) => i % 40 === 30 + Math.floor(index / 20)));
+  assert.equal(w.live[0].buildings.farm, 1);
+  assert.equal(w.live[0].population + w.live[1].population, before);
+  assert.equal(w.paint[32], 0);
+  assert.equal(w.opts.territory.owner[39], 2);
+  assert.equal(w.opts.territory.holding(2)?.area, 20);
 });

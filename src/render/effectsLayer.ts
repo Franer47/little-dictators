@@ -12,7 +12,8 @@ import { compactNumber } from "../game/numbers.ts";
 import type { MapOverlay, MapView } from "./mapRenderer.ts";
 
 /** How long conquered land glows (ms). */
-const GLOW_MS = 1400;
+const GLOW_MS = 950;
+const EDGE_MS = 370;
 const SPARK_MS = 700;
 const SMOKE_MS = 1600;
 const TEXT_MS = 1800;
@@ -34,6 +35,9 @@ export type RippleKind = "war" | "peace" | "fall" | "build";
 
 interface Glow {
   pixels: number[];
+  /** Top, right, bottom and left sides facing land still held by the opponent. */
+  edges: Uint8Array;
+  local: boolean;
   rgb: string;
   t0: number;
 }
@@ -85,10 +89,15 @@ export class EffectsLayer implements MapOverlay {
   private ripples: Ripple[] = [];
 
   /** Newly conquered pixels glow in the conqueror's colour ("#rrggbb"). */
-  glow(pixels: number[], color: string): void {
+  glow(pixels: number[], color: string, edges: Uint8Array, local: boolean): void {
     if (!pixels.length) return;
-    this.glows.push({ pixels, rgb: lighten(color), t0: performance.now() });
+    this.glows.push({ pixels, edges, local, rgb: lighten(color), t0: performance.now() });
     this.requestRender();
+  }
+
+  reset(): void {
+    this.battles = [];
+    this.glows.length = this.particles.length = this.texts.length = this.ripples.length = 0;
   }
 
   /** A battle this month at (x, y) map pixels: sparks, smoke and the losses floating up. */
@@ -137,8 +146,11 @@ export class EffectsLayer implements MapOverlay {
     const px = Math.max(1, v.scale);
     for (const g of this.glows) {
       const t = (now - g.t0) / GLOW_MS;
-      ctx.fillStyle = `rgba(${g.rgb}, ${(0.75 * (1 - t) ** 2).toFixed(3)})`;
-      for (const i of g.pixels) {
+      const rim = Math.max(0, 1 - (now - g.t0) / EDGE_MS);
+      ctx.fillStyle = `rgba(${g.rgb}, ${(g.local ? 0.84 : 0.51) * (1 - t) ** 2})`;
+      if (rim) ctx.beginPath();
+      for (let n = 0; n < g.pixels.length; n++) {
+        const i = g.pixels[n];
         const x = i % width;
         const y = (i - x) / width;
         for (const k of v.copies) {
@@ -146,7 +158,23 @@ export class EffectsLayer implements MapOverlay {
           const sy = v.offsetY + y * v.scale;
           if (off(sx, sy, px)) continue;
           ctx.fillRect(sx, sy, px + 0.5, px + 0.5);
+          if (!rim || !g.edges[n]) continue;
+          const r = sx + v.scale;
+          const b = sy + v.scale;
+          if (g.edges[n] & 1) { ctx.moveTo(sx, sy); ctx.lineTo(r, sy); }
+          if (g.edges[n] & 2) { ctx.moveTo(r, sy); ctx.lineTo(r, b); }
+          if (g.edges[n] & 4) { ctx.moveTo(r, b); ctx.lineTo(sx, b); }
+          if (g.edges[n] & 8) { ctx.moveTo(sx, b); ctx.lineTo(sx, sy); }
         }
+      }
+      if (rim) {
+        ctx.lineCap = "round";
+        ctx.lineWidth = (g.local ? 4 : 2.5) * u;
+        ctx.strokeStyle = `rgba(${g.rgb}, ${0.55 * rim})`;
+        ctx.stroke();
+        ctx.lineWidth = (g.local ? 1.8 : 1.1) * u;
+        ctx.strokeStyle = `rgba(255,248,202,${rim * (g.local ? 1 : 0.65)})`;
+        ctx.stroke();
       }
     }
 

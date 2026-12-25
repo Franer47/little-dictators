@@ -4,13 +4,13 @@
 // - along every front (each pair of enemies) the armies there fight: a side whose attacking
 //   armies beat the other's defence pushes into its land, pixel by pixel: the bigger its edge,
 //   the further. Terrain slows it (mountains, highlands, rivers cost more), and so does the
-//   player's "Defend" paint; the player's "War goal" paint is taken first. Conquered land
+//   player's "Defend" paint. "War goal" paint directs the breach. Conquered land
 //   belongs to the conqueror at once.
 // When one side is clearly winning (or the war drags on too long) peace is signed: everyone
 // keeps what they hold, and the winner may also get tribute, or all of a small loser.
 // The numbers are in public/data/eras/<era>-sim.json ("war", "peace").
 
-import { Terrain } from "../map/terrain.ts";
+import { approach, advanceWave, surrenderWave, type Approach } from "./occupation.ts";
 import { enemiesOf, frontPower } from "./armies.ts";
 import { stabilityEvent } from "./stability.ts";
 import type { War, World } from "./world.ts";
@@ -26,12 +26,15 @@ export interface Terms {
   kind: "draw" | "tribute" | "annex";
   /** km² of the loser's land the winner takes in the peace (annex only). */
   km: number;
+  /** Reachable surrender area, in front-to-back order. */
+  wave?: number[];
+  partial?: boolean;
 }
 
 /**
  * The terms the current war score gives: below 'tributeAt' nothing more (everyone keeps what
- * they hold); from 'tributeAt' tribute; a loser under 'annexSize' of the winner's size is taken
- * whole from 'annexAt'.
+ * they hold). From 'tributeAt' the loser pays tribute. From 'annexAt' a small
+ * loser surrenders every connected territory reached by the winner's army.
  */
 export function peaceTerms(w: World, war: War): Terms {
   const p = w.sim.peace;
@@ -44,7 +47,14 @@ export function peaceTerms(w: World, war: War): Terms {
   const { territory } = w.opts;
   const loserKm = territory.holding(loser)?.area ?? 0;
   const winnerKm = territory.holding(winner)?.area ?? 0;
-  if (score >= p.annexAt && loserKm <= winnerKm * p.annexSize) return { ...none, kind: "annex", km: loserKm };
+  if (!territory.holding(loser)?.pixels.length || !territory.holding(winner)?.pixels.length) return none;
+  if (score >= p.annexAt && loserKm <= winnerKm * p.annexSize) {
+    const wave = surrenderWave(w, winner, loser);
+    if (wave.length) {
+      const km = wave.reduce((sum, i) => sum + territory.areas[Math.floor(i / w.opts.map.width)], 0);
+      return { ...none, kind: "annex", km, wave, partial: wave.length < territory.holding(loser)!.pixels.length };
+    }
+  }
   return { ...none, kind: "tribute" };
 }
 
@@ -62,11 +72,10 @@ export function describeTerms(w: World, t: Terms): string {
         ? `you keep the land you hold, and ${w.name(t.loser)} pays you ${Math.round(p.tributeShare * 100)}% of its income for ${p.tributeYears} years`
         : `${w.name(t.winner)} keeps what it holds, and you pay it tribute for ${p.tributeYears} years`;
     case "annex":
+      if (t.partial) return `${we ? "you take" : w.name(t.winner) + " takes"} ${km} of connected land. Separate territories stay with ${w.name(t.loser)}`;
       return we ? `you take all of ${w.name(t.loser)} (${km})` : `${w.name(t.winner)} takes all of your land`;
   }
 }
-
-const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** One month of every war: battles, losses, war score, the fronts moving, and peace where it's due. */
 export function fightWars(w: World): void {
@@ -74,7 +83,7 @@ export function fightWars(w: World): void {
   const peace = w.sim.peace;
   // Resolve every front from the same snapshot. A division taking losses on one front
   // cannot change the apparent strength of its nation's other armies mid-month.
-  const fights: { war: War; a: number; d: number; sa: number; sd: number; ea: number; ed: number }[] = [];
+  const fights: { war: War; a: number; d: number; sa: number; sd: number; winner: number; loser: number; advance: number; front: Approach }[] = [];
   const edge = (attack: number, guard: number): number => attack > guard ? (attack - guard) / (attack + guard) : 0;
   for (const war of [...w.wars]) {
     war.attackers = war.attackers.filter((id) => w.alive(id));
@@ -97,9 +106,14 @@ export function fightWars(w: World): void {
       const attempts = pa.attack && pd.attack ? 2 : 1;
       const sa = (pa.attack + (pd.attack ? guardA : 0)) / attempts;
       const sd = (pd.attack + (pa.attack ? guardD : 0)) / attempts;
+      const ea = edge(pa.attack, guardD);
+      const ed = edge(pd.attack, guardA);
+      const [winner, loser, advance] = ea >= ed ? [a, d, ea] : [d, a, ed];
+      const front = approach(w, winner, loser);
+      if (!front) continue;
       ours += sa;
       theirs += sd;
-      fights.push({ war, a, d, sa, sd, ea: edge(pa.attack, guardD), ed: edge(pd.attack, guardA) });
+      fights.push({ war, a, d, sa, sd, winner, loser, advance, front });
     }
     if (ours + theirs > 0) {
       const balance = (ours - theirs) / (ours + theirs);
@@ -110,13 +124,20 @@ export function fightWars(w: World): void {
   w.battles = [];
   const loss = (own: number, other: number): number =>
     Math.min(rules.maxLosses, rules.losses * Math.sqrt(other / Math.max(1, own)));
-  for (const { war, a, d, sa, sd, ea, ed } of fights) {
+  const moved = new Set<number>();
+  for (const { war, a, d, sa, sd, winner, loser, advance, front } of fights) {
     const lostA = bleed(w, a, d, loss(sa, sd));
     const lostD = bleed(w, d, a, loss(sd, sa));
-    const [winner, loser, advance] = ea >= ed ? [a, d, ea] : [d, a, ed];
-    const moving = advance > 0 && advance >= rules.deadZone;
-    w.battles.push({ a, d, winner: moving ? winner : 0, edge: advance, lostA, lostD });
-    if (moving) push(w, war, winner, loser, advance);
+    // A previous ally may already have taken this sector. Recheck before moving.
+    const current = moved.has(a) || moved.has(d) ? approach(w, winner, loser) : front;
+    const taken = current && advance >= rules.deadZone && advance > 0
+      ? advanceWave(w, war, winner, loser, advance, current) : [];
+    w.battles.push({ a, d, winner: taken.length ? winner : 0, edge: advance, lostA, lostD });
+    if (taken.length) {
+      occupy(w, winner, loser, taken);
+      moved.add(a);
+      moved.add(d);
+    }
   }
   // Peace: when one side is clearly winning, or the war drags on. When the player's nation is
   // the one winning, the player decides when to stop (Make peace) and keeps conquering till then.
@@ -162,84 +183,8 @@ function bleed(w: World, id: number, enemy: number, share: number): number {
   return lost;
 }
 
-/**
- * `winner` pushes into `loser`'s land along their front: it has a budget of
- * front length × 'pushRate' × its edge (0..1) (at least 'minPush' × its edge, at most 'maxShare'
- * of the loser's land), plus whatever it didn't spend last month on this front. Each pixel
- * costs its terrain's 'conquestCost' (doubled on the player's Defend paint). It spreads from
- * the front inward, the player's War goal paint first.
- */
-function push(w: World, war: War, winner: number, loser: number, edge: number): void {
-  const { map, territory } = w.opts;
-  const { width } = map;
-  const owner = territory.owner;
-  const rules = w.sim.war;
-  const holding = territory.holding(loser);
-  if (!holding?.pixels.length) return;
-  const preferGoal = winner === w.mineId;
-  const guarded = loser === w.mineId;
-  const seen = new Set<number>();
-  const painted: number[] = [];
-  const plain: number[] = [];
-  const add = (i: number): void => {
-    if (seen.has(i)) return;
-    seen.add(i);
-    (preferGoal && w.paint[i] === 1 ? painted : plain).push(i);
-  };
-  // The front: the loser's pixels that touch the winner.
-  for (const i of holding.pixels) {
-    if (owner[i] !== loser) continue;
-    const x = i % width;
-    const y = (i - x) / width;
-    for (const [dx, dy] of SIDES) {
-      const p = map.normalize(x + dx, y + dy);
-      if (p && owner[p[1] * width + p[0]] === winner) {
-        add(i);
-        break;
-      }
-    }
-  }
-  // No land front: land on the loser's coast across a short stretch of sea, if there's one.
-  let seaCost = 1;
-  if (!painted.length && !plain.length) {
-    for (const i of landings(w, winner, loser)) add(i);
-    seaCost = rules.seaCost;
-  }
-  const frontLength = painted.length + plain.length;
-  if (!frontLength) return;
-  const key = `${winner}-${loser}`;
-  war.progress ??= {};
-  // Push on this front from the other side's earlier months is lost when the tide turns.
-  delete war.progress[`${loser}-${winner}`];
-  // At most 'maxShare' of the loser's land a month, but never under 'minPush' (so a nearly beaten nation can be finished).
-  let budget = Math.min(Math.max(frontLength * rules.pushRate, rules.minPush) * edge, Math.max(holding.pixels.length * rules.maxShare, rules.minPush));
-  budget += war.progress[key] ?? 0;
-  const taken: number[] = [];
-  let hp = 0;
-  let hq = 0;
-  while (hp < painted.length || hq < plain.length) {
-    const i = hp < painted.length ? painted[hp++] : plain[hq++];
-    let cost = (rules.conquestCost[map.terrain[i]] ?? 1) * (taken.length < frontLength ? seaCost : 1);
-    if (guarded && w.paint[i] === 2) cost *= rules.defendPaintCost;
-    if (cost > budget) {
-      // Not enough left this month for this pixel: maybe a cheaper one is still in reach.
-      if (budget < 1) break;
-      continue;
-    }
-    budget -= cost;
-    taken.push(i);
-    const x = i % width;
-    const y = (i - x) / width;
-    for (const [dx, dy] of SIDES) {
-      const p = map.normalize(x + dx, y + dy);
-      if (!p) continue;
-      const j = p[1] * width + p[0];
-      if (owner[j] === loser) add(j);
-    }
-  }
-  // What wasn't spent carries over (a little, so it can't pile up forever).
-  war.progress[key] = Math.min(budget, 6);
-  if (!taken.length) return;
+/** Resolve battles and surrender through the same transfer and repaint path. */
+function occupy(w: World, winner: number, loser: number, taken: number[]): void {
   if (loser === w.mineId) w.landChanged();
   infamyForLand(w, winner, taken);
   w.transferLand(taken, winner);
@@ -260,56 +205,6 @@ function infamyForLand(w: World, winner: number, pixels: readonly number[]): voi
   if (own > 0) w.addInfamy(winner, (w.sim.ai.infamyPerLand * km) / own);
 }
 
-/**
- * The loser's coast pixels the winner can reach over at most 'seaCrossing' pixels of sea from
- * its own coast (islands, straits). Empty if the sea between them is wider.
- */
-function landings(w: World, winner: number, loser: number): number[] {
-  const { map, territory } = w.opts;
-  const { width, height, terrain } = map;
-  const owner = territory.owner;
-  const maxSteps = w.sim.war.seaCrossing;
-  const holding = territory.holding(winner);
-  if (!holding || maxSteps <= 0) return [];
-  const isSea = (i: number): boolean => terrain[i] === Terrain.Ocean || terrain[i] === Terrain.ShallowWater;
-  const steps = new Map<number, number>();
-  let frontier: number[] = [];
-  // Start from the sea next to the winner's land.
-  for (const i of holding.pixels) {
-    if (owner[i] !== winner) continue;
-    const x = i % width;
-    const y = (i - x) / width;
-    for (const [dx, dy] of SIDES) {
-      const p = map.normalize(x + dx, y + dy);
-      if (!p) continue;
-      const j = p[1] * width + p[0];
-      if (isSea(j) && !steps.has(j)) {
-        steps.set(j, 1);
-        frontier.push(j);
-      }
-    }
-  }
-  const found = new Set<number>();
-  for (let step = 1; step <= maxSteps && frontier.length; step++) {
-    const next: number[] = [];
-    for (const i of frontier) {
-      const x = i % width;
-      const y = (i - x) / width;
-      for (const [dx, dy] of SIDES) {
-        const p = map.normalize(x + dx, y + dy);
-        if (!p || p[1] >= height) continue;
-        const j = p[1] * width + p[0];
-        if (owner[j] === loser) found.add(j);
-        else if (isSea(j) && !steps.has(j)) {
-          steps.set(j, step + 1);
-          next.push(j);
-        }
-      }
-    }
-    frontier = next;
-  }
-  return [...found];
-}
 
 /** Ends a war on its current score: everyone keeps what they hold, plus the terms (see peaceTerms). */
 export function makePeace(w: World, war: War): PeaceTerms {
@@ -318,25 +213,20 @@ export function makePeace(w: World, war: War): PeaceTerms {
   const { winner, loser } = terms;
   let text = `Peace: the ${war.name} ends; everyone keeps what they hold.`;
   if (terms.kind === "annex") {
-    const all = Array.from(w.opts.territory.holding(loser)?.pixels ?? []);
-    if (all.length) {
-      if (loser === w.mineId) w.landChanged();
-      infamyForLand(w, winner, all);
-      w.transferLand(all, winner);
-      for (const i of all) w.paint[i] = 0;
-      w.markChanged(all);
-      text = `Peace: ${w.name(winner)} wins the ${war.name} and takes all of ${w.name(loser)}.`;
-    }
+    occupy(w, winner, loser, terms.wave!);
+    text = terms.partial
+      ? `Peace in the ${war.name}. ${w.name(winner)} gains ${Math.round(terms.km).toLocaleString("en-US")} km². ${w.name(loser)} keeps its separate territories.`
+      : `Peace in the ${war.name}. ${w.name(winner)} takes all of ${w.name(loser)}.`;
   } else if (terms.kind === "tribute") {
     const income = Math.max(0, w.sheets[loser - 1]?.stats.income.value ?? 0);
     w.live[loser - 1].tributes.push({ to: winner, amount: income * p.tributeShare, yearsLeft: p.tributeYears });
     text = `Peace: ${w.name(winner)} wins the ${war.name}, keeps what it took, and ${w.name(loser)} pays it ${Math.round(p.tributeShare * 100)}% of its income for ${p.tributeYears} years.`;
   }
   // The winner's allies get a smaller tribute from the loser.
-  if (terms.kind !== "draw") {
+  if (terms.kind === "tribute") {
     const allies = (winner === war.attackers[0] ? war.attackers : war.defenders).filter((id) => id !== winner && w.alive(id));
-    const income = Math.max(0, w.sheets[loser - 1]?.stats.income.value ?? 0);
-    if (allies.length && w.alive(loser) && terms.kind !== "annex") {
+    if (allies.length && w.alive(loser)) {
+      const income = Math.max(0, w.sheets[loser - 1]?.stats.income.value ?? 0);
       for (const a of allies) w.live[loser - 1].tributes.push({ to: a, amount: (income * p.tributeShare) / 2, yearsLeft: p.tributeYears });
       text += ` Its allies (${allies.map((a) => w.name(a)).join(", ")}) get ${Math.round((p.tributeShare / 2) * 100)}% of ${w.name(loser)}'s income for ${p.tributeYears} years.`;
     }

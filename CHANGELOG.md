@@ -22,6 +22,13 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   Select a result to fly to it. The nation list, diplomacy and map use the same flags.
 - During war the front indicator shows the score and your net monthly land change.
   Click it to visit the front. The game pauses while settings are open.
+### Moving borders
+- Attacks widen a breach and close pockets before pushing farther inland. Marked
+  goals guide the advance. Mountain passes and prepared defences take longer.
+- Short crossings start with one beachhead. Remote armies cannot fight across
+  an ocean. Separate territories survive surrender until an army reaches them.
+- Follow simultaneous fronts by their moving light and fading country colours.
+  A peace signed while paused now shows its gains in order from the border.
 
 ### National wonders
 - A country's card now shows its wonder and whether it has its matching site.
