@@ -192,7 +192,7 @@ export function landText(land: { rolled: number; target?: number; actual?: numbe
 
 /** The stat sheet box: the stats in their groups, each with its breakdown on hover. */
 function statsBox(sheet: StatSheet, data: StatsData): string {
-  const open = loadPref<boolean>("statsOpen", window.innerWidth > 940);
+  const open = loadPref<boolean>("statsOpen", false);
   return `<div class="np-stats${open ? "" : " collapsed"}">
     <button type="button" class="np-stats-toggle" aria-expanded="${open}" title="Show or hide the stat sheet">Stats <span aria-hidden="true">▾</span></button>
     <div class="np-stats-body">${statsGroups(sheet, data)}</div>

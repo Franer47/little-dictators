@@ -20,6 +20,8 @@ import { councilHtml } from "./council.ts";
 import { reformIds, vote, type ReformId } from "../sim/reforms.ts";
 import { discoveriesHtml } from "./discoveries.ts";
 import { mineYield, setPolicy } from "../sim/markets.ts";
+import { openSettings } from "./settings.ts";
+import { heraldry } from "./heraldry.ts";
 
 export interface GameHost {
   world(): World;
@@ -168,7 +170,7 @@ export class GameUi {
   private frame = (now: number): void => {
     const dt = Math.min(250, now - this.lastFrame);
     this.lastFrame = now;
-    if (this.speed && this.dialog.hidden && this.host.canRun()) {
+    if (this.speed && this.dialog.hidden && this.host.canRun() && !document.querySelector("dialog[open]")) {
       const w = this.host.world();
       this.acc += dt * this.speeds[this.speed - 1];
       // At most one month per frame, so even the fastest speed stays smooth.
@@ -185,14 +187,14 @@ export class GameUi {
   };
 
   private onKey(e: KeyboardEvent): void {
-    if (!this.dialog.hidden) return;
+    if (!this.dialog.hidden || document.querySelector("dialog[open]") || e.defaultPrevented) return;
     if (this.province && e.target instanceof HTMLInputElement && this.box.contains(e.target)) {
       if (e.isComposing) return;
       if (e.key === "Enter") this.editProvince("rename");
       else if (e.key === "Escape") this.editProvince("cancel");
       return;
     }
-    if ((e.target as HTMLElement | null)?.closest?.("input, textarea") || this.menu.hidden) return;
+    if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select") || this.menu.hidden) return;
     if (e.code === "Space") {
       e.preventDefault();
       this.togglePause();
@@ -201,9 +203,17 @@ export class GameUi {
       if (n <= this.speeds.length) this.setSpeed(n);
     } else if (e.code === "Escape") {
       if (this.province) return this.editProvince("cancel");
-      if (this.brush) this.pickBrush(null);
-      else if (this.ctxMenu.hidden && this.panel) this.setPanel(null);
-      this.ctxMenu.hidden = true;
+      if (this.brush) return this.pickBrush(null);
+      if (!this.ctxMenu.hidden) { this.ctxMenu.hidden = true; return; }
+      if (this.panel) return this.setPanel(null);
+      if (document.querySelector("#army-panel:not([hidden])")) return this.host.openArmy(0);
+      if (document.querySelector("#nation-panel.open")) return;
+      if (document.querySelector("#nation-list.open")) {
+        document.querySelector<HTMLButtonElement>(".nl-toggle")?.click();
+        return;
+      }
+      e.preventDefault();
+      openSettings();
     }
   }
 
@@ -357,7 +367,7 @@ export class GameUi {
   private warsHtml(w: World): string {
     const id = w.mineId;
     const costs = w.sim.influence.costs;
-    const name = (n: number): string => `<button type="button" class="gp-link" data-nation="${n}"><i style="background:${escapeHtml(this.host.colorOf(n))}"></i>${escapeHtml(w.name(n))}</button>`;
+    const name = (n: number): string => `<button type="button" class="gp-link" data-nation="${n}"><svg class="realm-flag" viewBox="0 0 22 13" aria-hidden="true">${heraldry(w.nations[n - 1].nation, this.host.colorOf(n))}</svg>${escapeHtml(w.name(n))}</button>`;
     const wars = w.warsOf(id).map((war: War) => {
       const attacking = war.attackers.includes(id);
       const ours = attacking ? war.score : -war.score;

@@ -19,8 +19,12 @@ import { runWheelScreen } from "./ui/wheel/wheelScreen.ts";
 import { loadPlacementData, type PlacementData } from "./game/territory.ts";
 import { Placement } from "./ui/placement.ts";
 import { loadPref, savePref } from "./ui/prefs.ts";
+import { initSettings, settings } from "./ui/settings.ts";
+import { attachMapTools, applyMapSettings } from "./ui/mapTools.ts";
+import "./ui/campaign.css";
 
 async function main(): Promise<void> {
+  initSettings();
   const canvas = document.querySelector<HTMLCanvasElement>("#map")!;
   const tileInfo = document.querySelector<HTMLDivElement>("#tile-info")!;
   // The map info and controls are folded away until the ⓘ button opens them (remembered).
@@ -70,7 +74,7 @@ async function main(): Promise<void> {
   // The intro: the start screen fades, the map fades in and slowly zooms toward the
   // centre, and the wheel screen swoops in on top. If the map is slow to load, the wheel
   // comes in anyway after a moment (over the start backdrop) so nobody waits on a blank screen.
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = settings.reducedEffects;
   let wheelShown = false;
   let showWheel = (): void => {};
   const wheelCue = new Promise<void>((resolve) => (showWheel = resolve));
@@ -106,13 +110,7 @@ async function main(): Promise<void> {
   const loadedTime = performance.now();
   const camera = new Camera(map.width, map.height, map.wraps);
   const renderer = new MapRenderer(canvas, map, camera);
-  const reduce = document.querySelector<HTMLInputElement>("#reduce-effects")!;
-  renderer.reducedEffects = reduce.checked = loadPref("reducedEffects", reducedMotion);
-  reduce.addEventListener("change", () => {
-    renderer.reducedEffects = reduce.checked;
-    savePref("reducedEffects", reduce.checked);
-    requestRender();
-  });
+  applyMapSettings(renderer);
   Object.assign(debug, { map, camera, renderer });
 
   // Only redraw when something changed, instead of every frame.
@@ -136,6 +134,10 @@ async function main(): Promise<void> {
 
   // Placing nations on the map (made once the map is ready, below).
   let placement: Placement | null = null;
+  window.addEventListener("ld-settings", () => {
+    applyMapSettings(renderer);
+    requestRender();
+  });
 
   const describe = (x: number, y: number): string => {
     const terrain = TERRAINS[map.terrainAt(x, y)];
@@ -233,8 +235,9 @@ async function main(): Promise<void> {
     sim: simData,
     seed,
     skipWheel,
-    reducedMotion,
+    get reducedMotion() { return settings.reducedEffects; },
   });
+  attachMapTools(placement, camera, updateHover);
   if (resume) placement.restore(resume);
   else if (nation) placement.begin(nation, firstColor);
   Object.assign(debug, {

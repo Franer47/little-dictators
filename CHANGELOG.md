@@ -10,6 +10,18 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   banners, political colours and terrain. Your standard has a gold crossbar.
   Flags carry the same emblems as the country cards and give towns and wonders space.
 - Show or hide country names, towns, wonders, armies and borders independently.
+### Main menu and settings
+- Open the campaign atlas from a new title screen with an engraved globe drawn
+  from Earth's terrain. Continue still returns directly to your saved game.
+- Settings on the title screen and the in-game gear remember map style, visible
+  layers, news, compact controls and reduced effects on this device.
+### Campaign controls
+- Switch map styles, find your country or hide the interface from the map toolbar.
+  Press Home to return to your own country, H for a clear view and Escape for settings.
+- Search the world rankings by name or compare land, GDP, population and armies.
+  Select a result to fly to it. The nation list, diplomacy and map use the same flags.
+- During war the front indicator shows the score and your net monthly land change.
+  Click it to visit the front. The game pauses while settings are open.
 
 ### National wonders
 - A country's card now shows its wonder and whether it has its matching site.

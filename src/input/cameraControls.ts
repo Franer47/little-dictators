@@ -101,7 +101,8 @@ export class CameraControls {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     // Not while typing (e.g. renaming the nation) or while the map is covered.
-    if (!this.enabled || (e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+    if (!this.enabled || document.querySelector("dialog[open], #game-dialog:not([hidden])") ||
+      (e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
     this.keys.add(e.code);
     if (e.code === "KeyF") {
       this.opts.onFit();
@@ -124,7 +125,8 @@ export class CameraControls {
     if (this.keys.has("KeyE") || this.keys.has("Equal") || this.keys.has("NumpadAdd")) zoom += 1;
     if (this.keys.has("KeyQ") || this.keys.has("Minus") || this.keys.has("NumpadSubtract")) zoom -= 1;
 
-    if (dx || dy || zoom) {
+    if ((dx || dy || zoom) && document.querySelector("dialog[open], #game-dialog:not([hidden])")) this.keys.clear();
+    else if (dx || dy || zoom) {
       const speed = this.keys.has("ShiftLeft") || this.keys.has("ShiftRight") ? 2 : 1;
       this.camera.panBy(dx * KEY_PAN_SPEED * speed * dt, dy * KEY_PAN_SPEED * speed * dt);
       if (zoom) {

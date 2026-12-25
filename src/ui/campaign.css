@@ -1,0 +1,297 @@
+/* Campaign atlas. Keep map edges visible and place longer reports behind a single action. */
+body {
+  --ink: #f0eee3;
+  --gold: #e4bd75;
+  --gold-bright: #f7d998;
+  --panel: linear-gradient(119deg, #15323cf7, #0c202cf7 68%, #0a1924fa);
+  --line: 1px solid #c6ab715c;
+  --frame: inset 0 0 0 2px #0b2027b5, inset 0 0 0 3px #a9cfc215, 0 6px 18px #03111c4a;
+  --up: #89dbb2;
+  --down: #ff9785;
+  --muted: #a5bfc2;
+  --shadow: 0 3px 12px #041d2e42;
+}
+body :is(#hud, #place-bar .pb-main, #nation-list, #game-panel, #army-panel, .np-summary,
+.np-record, .np-stats, .ui-tip, .gd-box, #ctx-menu, #event-feed, #map-tools, #side-menu, #front-bar) {
+  background: var(--panel);
+  border: var(--line);
+  border-radius: 7px;
+  box-shadow: var(--frame);
+}
+body :is(button, input, select):focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 1px; }
+body .realm-flag {
+  width: 25px;
+  height: auto;
+  flex: none;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #f8d28975, 0 2px 6px #04101b80;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+/* Resource ribbon and time controls */
+body #nation-bar {
+  background: linear-gradient(180deg,#16313b,#0d202c);
+  border-bottom: 1px solid #bca16f;
+  box-shadow: inset 0 -3px #0d1c25, 0 3px 12px #05192960;
+  padding: 0 12px 2px;
+}
+#nation-bar .nb-head { padding-left: 0; }
+.nb-head .nb-flag { width: 36px; height: 23px; }
+#nation-bar .nb-item { flex-grow: 1; justify-content: center; }
+#nation-bar .nb-label, .np-stat-group h3, .np-summary .np-fact-name, .gp-kicker { color: var(--muted); }
+#nation-bar .nb-you { letter-spacing: .18em; color: var(--gold); }
+#nation-bar .nb-speeds { gap: 1px; border-radius: 5px; background: #061b24; padding: 2px; }
+#nation-bar .nb-speeds button { border: none; width: 30px; border-radius: 3px; font-size: 12px; }
+.nb-speeds button:hover:not(.on) { background: #224657; }
+#nation-bar .nb-speeds .paused.on { color: #ffe4ad; background: #8e4636; }
+#nation-bar .nb-date { margin-right: 5px; }
+.nb-month { background: #365463; }
+.nb-month i { background: #64d5c1; }
+#nation-bar .nb-influence { padding: 0 7px; gap: 0; }
+
+/* One continuous command rail */
+body #side-menu { padding: 4px; gap: 1px; }
+body #side-menu button {
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  background: transparent;
+  position: relative;
+  width: 62px;
+  font: 600 11px/1.25 system-ui,sans-serif;
+  color: #cedddd;
+  gap: 2px;
+  letter-spacing: 0;
+  padding: 7px 3px 8px;
+}
+#side-menu button + button::before {
+  content: "";
+  position: absolute;
+  height: 1px;
+  inset: -1px 10px auto;
+  background: #cbdeda1c;
+}
+#side-menu button .ic, #nation-bar .ic {
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+#side-menu button .ic { color: var(--gold-bright); }
+#side-menu button .ic svg { width: 21px !important; height: 21px !important; }
+body #side-menu button:hover, body #side-menu button.on {
+  color: #ffdfa0;
+  background: #27505b;
+  box-shadow: inset 2px 0 var(--gold);
+}
+body #game-panel, body #army-panel {
+  left: 92px !important;
+  width: min(382px, calc(100vw - 104px));
+  padding: 15px;
+  max-height: calc(100dvh - 132px);
+  gap: 10px;
+  font-size: 13px;
+}
+#game-panel header, #army-panel header { padding-bottom: 10px; border-bottom: var(--line); }
+#game-panel h2 { font-size: 20px; }
+#game-panel h3 { color: #e5cb94; padding-bottom: 6px; }
+#game-panel .gp-close, .np-record .np-close { color: var(--muted); border-radius: 4px; }
+body :is(.gp-btn,.gp-acts button, .gp-size, .ap-btn, .gp-brush, #place-bar button, #nation-list footer button, .pr-list button) {
+  color: #f4f1e3;
+  border: 1px solid #537079;
+  background: linear-gradient(#214452,#173743);
+  border-radius: 4px;
+  font: 600 12px/1.4 system-ui,sans-serif;
+  letter-spacing: .01em;
+}
+body :is(.gp-btn.primary, .gp-size.on, .gp-brush.on, #place-bar .pb-next, #place-bar button[data-action="surprise"], #nation-list footer .nl-fill) {
+  background: linear-gradient(#f4d996,#d4ad65);
+  box-shadow: inset 0 1px #fff4c985, 0 2px 6px #08141d66;
+  color: #15272d;
+  border-color: #ddbd80;
+}
+body :is(.gp-btn,.ap-btn,.gp-acts button,#nation-list footer button,#place-bar button):hover:not(:disabled) { filter: brightness(1.14); }
+body .gp-building { border-radius: 5px; padding: 9px 10px; border-color: #7aaba638; background: #1b3a46a8; }
+.gp-building .gp-b-name { color: #f3e5c6; }
+.gp-building .gp-b-eff, #game-panel .gp-hint, #game-panel .council-note, #game-panel .gp-sub, .gd-box .gd-small { color: #b4c9cb !important; }
+.gp-works, .council-wonder { background: #203e48; }
+#game-panel .gp-war { padding: 10px; background: #091d29a6; border-color: #cba47170; }
+#game-panel .gp-score { height: 8px; background: #a44f49; position: relative; }
+.gp-score::after { content: ""; position:absolute; inset:0 auto 0 50%; width:1px; background:#ffffdd; }
+body #game-dialog { background: #04131f78; backdrop-filter: blur(3px); }
+body #game-dialog .gd-box { padding: 24px; border: 1px solid #d9b975aa; }
+body #game-dialog .gd-box.letter { background: var(--panel); border-top: 3px solid var(--gold); }
+body #game-dialog .gd-box.letter.war { border-color: #e39579; }
+body #game-toast { bottom: 75px; }
+
+/* A single-line ranking launcher expands into a searchable atlas. */
+body #nation-list { width: 280px; max-height: calc(100dvh - 142px); }
+body #nation-list.open { width: min(385px, calc(100vw - 104px)); z-index: 7; }
+#nation-list header { padding: 0; }
+#nation-list header .nl-toggle {
+  display: flex; width: 100%; align-items: center; justify-content: space-between;
+  gap: 10px; text-align: left; padding: 10px 12px; color: var(--ink);
+  border: 0; border-radius: 7px; background: transparent;
+}
+#nation-list header .nl-toggle:disabled { opacity: 1; }
+#nation-list .nl-title { font-size: 14px; font-weight: 700; }
+#nation-list .nl-count { margin-left: auto; color: var(--muted); opacity: 1; font: 500 12px system-ui; }
+#nation-list .nl-toggle span { color: var(--gold); }
+#nation-list:not(.open) :is(.nl-rows, .nl-filter), #nation-list.full:not(.open) .nl-clear { display: none; }
+#nation-list.full:not(.open) { display: flex; flex-direction: row; align-items: center; }
+#nation-list.full:not(.open) header { flex: 1; }
+#nation-list.full:not(.open) footer { padding: 4px 6px 4px 0; border: 0; }
+#nation-list.full:not(.open) .nl-save { font-size: 11px; padding: 5px 8px; white-space: nowrap; }
+#nation-list .nl-filter { display: flex; gap: 6px; padding: 0 10px 8px; }
+#nation-list :is(input, select), .pr-edit :is(input, select) {
+  color-scheme: dark; border: 1px solid #47616a; padding: 8px 9px; border-radius: 4px;
+  background: #081c26; color: var(--ink); min-width: 0; font: inherit;
+}
+#nation-list input { flex: 1; }
+#nation-list input::placeholder { color: #98afb4; }
+#nation-list .nl-rows:empty::before { content: "No matching countries"; padding: 14px; }
+#nation-list .nl-rows li { padding: 0; }
+#nation-list .nl-rows li.selected { background: #2a515c; }
+#nation-list .nl-rows button {
+  flex: 1; display: flex; align-items: center; gap: 7px;
+  width: 100%; min-width: 0; text-align: left; padding: 7px 8px; background: transparent; border: 0;
+}
+.nl-rows small { min-width: 3ch; text-align: right; color: var(--muted); }
+.nl-rows .nl-area { min-width: 0; font-size: 12px; color: var(--gold-bright); }
+#nation-list footer { padding: 6px 10px 10px; }
+#place-bar .pb-main { font-size: 13px; padding: 8px 10px 8px 14px; }
+#place-bar .pb-main b { color: var(--gold-bright); }
+
+/* Reports and chronicle occupy opposite corners. */
+body #nation-panel { gap: 5px; }
+body #nation-panel:not(.open):not(:has(.np-stats:not(.collapsed))) { width: min(334px, calc(100vw - 24px)); }
+body.has-strip #nation-panel:not(.open) { max-height: max(182px,calc(100dvh - 187px)); }
+#nation-panel .np-summary { padding: 12px; gap: 8px; align-items: flex-start; }
+#nation-panel .np-summary .flag-frame { width: 45px; height: 36px; margin-top: 2px; }
+#nation-panel .np-name { font: 700 15px/1.25 var(--title-font); color: #ffebbc; }
+#nation-panel .np-facts { font-size: 12px; }
+#nation-panel .np-wonder { color: #8cd8cd; }
+#nation-panel .np-stats-toggle {
+  color: #efdaa5; background: #142e39; padding: 4px 5px 5px;
+  font-size: 12px; letter-spacing: .11em;
+}
+#nation-panel .np-stats-toggle span { margin-left: auto; }
+#nation-panel .np-stats.collapsed { padding: 3px 9px; }
+#nation-panel .np-stats.collapsed .np-stats-toggle { background: transparent; }
+body #event-feed {
+  width: min(330px, 30vw); max-height: min(25vh, max(84px,calc(100dvh - 514px)));
+  padding: 0 12px 6px; bottom: 68px; font-size: 12px;
+}
+#event-feed .ef-head {
+  position: sticky; top: 0; z-index: 1; background: #122e39;
+  margin: 0 -8px 4px; padding: 9px 8px 7px; border-bottom: var(--line);
+}
+.ef-row small { color: #bccecc; }
+.ef-row.mine small { color: var(--gold-bright); }
+#event-feed .ef-head button { border-color: #63878d80; border-radius: 4px; padding: 3px 7px; }
+#event-feed .ef-head button.on { background: #2a5360; color: #f5e0ac; }
+body.hide-news #event-feed { display:none; }
+body #hud { z-index: 6; bottom: 12px; max-width: min(345px,calc(100vw - 24px)); }
+body:has(#hud-more:not([hidden])) #event-feed { visibility:hidden; }
+
+/* Map lens controls */
+#map-tools {
+  display: flex; gap: 2px; position: fixed; z-index: 5; bottom: 12px;
+  left: 50%; transform: translateX(-50%); align-items: center; padding: 5px;
+}
+#map-tools i { width: 1px; height: 20px; background: #dee2bc33; margin: 0 4px; }
+#map-tools button {
+  display: inline-flex; gap: 6px; justify-content: center; align-items: center; border: 0;
+  color: #dde7e6; font: 600 12px system-ui; border-radius: 4px;
+  padding: 0 8px; height: 32px; cursor: pointer; background: transparent;
+}
+#map-tools button:hover { color: var(--gold); background: #315261; }
+#map-tools button[aria-pressed="true"] { background: #255864; box-shadow: inset 0 0 0 1px #42777d; color: #ffe0a4; }
+#map-tools svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+#map-tools [data-tool="home"] { color: var(--gold); }
+body:not(.has-strip) #map-tools, body:not(.has-strip) #front-bar,
+body:has(#wheel-screen) :is(#hud,#map-tools,#front-bar) { display:none; }
+body.map-only :is(#hud,#nation-panel,#nation-list,#game-panel,#army-panel,#event-feed,#side-menu,#place-bar,#nation-bar,#front-bar,.ui-tip),
+body.map-only #map-tools > :not([data-tool="hide"]) { display:none; }
+body.map-only #map-tools { left:auto; transform:none; right:12px; opacity:.7; }
+#front-bar:not([hidden]) {
+  display: flex; position: fixed; left: 50%; top: 65px; transform: translateX(-50%);
+  align-items: center; cursor: pointer; padding: 10px 13px; gap: 10px; z-index: 4;
+  color: var(--ink); font-size: 12px; overflow: hidden; max-width: min(395px, 42vw);
+}
+#front-bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:700 13px var(--title-font); }
+#front-bar strong, #front-bar b { flex:none; color:var(--gold-bright); }
+#front-bar strong.gain { color:var(--up); }
+#front-bar strong.loss { color:var(--down); }
+#front-bar i { height: 3px; background: var(--gold); position: absolute; left: 0; bottom: 0; transition: width .45s; }
+#front-bar:hover { border-color: var(--gold-bright); }
+body:has(#place-bar:not(:empty)) #front-bar { display: none; }
+body.compact-ui #side-menu button { width:44px; padding:5px; }
+body.compact-ui #side-menu button span:not(.ic), body.compact-ui #map-tools button span { display:none; }
+body.compact-ui :is(#game-panel,#army-panel) { left:74px !important; }
+body.compact-ui #event-feed { max-height:110px; }
+body.compact-ui #nation-panel:not(.open) .np-facts li:not(.np-ability):not(:first-child) { display:none; }
+body.compact-ui #nation-panel:not(.open) .np-summary { padding:9px; }
+body.low-motion :is(#nation-bar,#nation-panel,#event-feed,#game-panel,#army-panel,.gd-box,#front-bar i) { animation:none; transition:none; }
+@media (max-width:1350px) {
+  body:has(.np-stats:not(.collapsed),#nation-panel.open) #map-tools button span { display:none; }
+  #nation-bar .nb-item { padding:0 6px; }
+  #nation-bar .nb-item .ic { width:17px; }
+  #nation-bar .nb-head { max-width:155px; }
+}
+@media (max-width:1180px) {
+  #map-tools button span, #nation-bar .nb-ideology, #nation-bar .nb-item .ic { display:none; }
+  #map-tools { left:44%; }
+  #nation-bar .nb-head { max-width:150px; }
+  body #event-feed { width:min(30vw,296px); }
+  body:has(#game-panel:not([hidden]),#army-panel:not([hidden])) #front-bar { display:none; }
+}
+@media (max-width:980px) {
+  #nation-bar .nb-item[data-stat="popularity"], #nation-bar .nb-item[data-stat="development"] { display:none; }
+  #map-tools { left:220px; transform:none; }
+  #map-tools button { padding:0 5px; }
+  #map-tools i { margin:0 1px; }
+  body #event-feed { width:255px; }
+}
+@media (max-width:940px) {
+  body #map-tools { left:50%; transform:translateX(-50%); }
+  body #nation-panel { bottom:67px; }
+  body #nation-panel.open { max-height:calc(100dvh - 141px); }
+  body.has-strip #nation-panel:not(.open) { max-height: max(160px,calc(100dvh - 267px)); }
+  body #hud .title, #nation-bar .nb-item[data-stat="stability"] { display:none; }
+  #front-bar:not([hidden]) { left:94px; transform:none; max-width:calc(100vw - 405px); }
+}
+@media (max-width:840px) {
+  #nation-bar .nb-delta, #nation-bar .nb-head .nb-title { display:none; }
+  #nation-bar .nb-item[data-stat="army"] { display:flex; }
+  #nation-bar .nb-label { font-size:9px; }
+  #nation-bar .nb-head { padding-right:5px; }
+  #nation-bar .nb-influence { padding:0 4px; }
+  body #event-feed { width:min(250px,calc(100vw - 375px)); }
+}
+@media (max-width:675px) {
+  body #nation-list.open { width:calc(100vw - 100px); }
+  body #nation-list.full:not(.open) { width:min(280px,calc(100vw - 100px)); }
+  body #nation-panel:not(.open):not(:has(.np-stats:not(.collapsed))) { width:min(334px,calc(100vw - 100px)); }
+  body.has-strip #nation-panel:not(.open) { max-height:max(156px,calc(100dvh - 270px)); }
+  body #map-tools { right:10px; left:auto; transform:none; }
+  #map-tools button { padding:0 5px; }
+  #map-tools [data-tool="fit"], #map-tools i, #front-bar:not([hidden]) { display:none; }
+  #map-tools { gap:0; }
+  #nation-bar .nb-speeds button { width:26px; height:21px; }
+  #nation-bar .nb-head .nb-flag { width:27px; height:18px; }
+  body #nation-bar { padding-inline:6px; }
+  #nation-bar .nb-influence, #nation-bar .nb-item[data-stat="army"] { display:none; }
+  #nation-panel .np-summary { padding:8px; }
+  .np-stats-body { grid-template-columns: 1fr; }
+  body #event-feed { display:none; }
+}
+@media (max-height:680px) {
+  body #event-feed { display:none; }
+  body #side-menu button { padding:4px; }
+}
+@media (max-width:500px) {
+  #nation-panel .np-facts li:not(:first-child):not(.np-ability) { display:none; }
+  #nation-panel .np-name { font-size: 13px; }
+  #nation-list:not(.open) .nl-count { display:none; }
+}

@@ -79,7 +79,7 @@ export function showNationBar(info: NationBarInfo | null): void {
   const main = mix[0];
 
   bar.innerHTML = `
-    <button type="button" class="nb-head" title="Open your nation">
+    <button type="button" class="nb-head" title="Find your country (Home)">
       <svg class="nb-flag" viewBox="0 0 22 13" preserveAspectRatio="none" aria-hidden="true" style="background:${escapeHtml(info.color)}">
         ${info.nation ? heraldry(info.nation, info.color) : ""}
       </svg>
@@ -148,7 +148,7 @@ export function setNationBarHidden(hidden: boolean): void {
 
 function clockHtml(c: NonNullable<NationBarInfo["clock"]>): string {
   const speeds = [`<button type="button" data-speed="0" class="paused${c.speed === 0 ? " on" : ""}" title="Pause (Space)">❚❚</button>`]
-    .concat(c.speeds.map((x, i) => `<button type="button" data-speed="${i + 1}" class="${c.speed === i + 1 ? "on" : ""}" title="Speed ×${x} (key ${i + 1})">${"▶".repeat(Math.min(3, i + 1))}</button>`))
+    .concat(c.speeds.map((x, i) => `<button type="button" data-speed="${i + 1}" class="${c.speed === i + 1 ? "on" : ""}" title="Speed ×${x} (key ${i + 1})">${x}×</button>`))
     .join("");
   return `<div class="nb-influence" title="Influence: what you spend to push your nation (build, recruit, war, peace, relations, brushes). You get about ${c.perMonth.toFixed(1)} a month, more when it's stable and likes its ruler.">${icon("star")}<b>${Math.floor(c.influence)}</b></div>
     <div class="nb-clock"><span class="nb-date">${escapeHtml(c.date)}<span class="nb-month"><i></i></span></span><div class="nb-speeds">${speeds}</div></div>`;
