@@ -106,6 +106,13 @@ async function main(): Promise<void> {
   const loadedTime = performance.now();
   const camera = new Camera(map.width, map.height, map.wraps);
   const renderer = new MapRenderer(canvas, map, camera);
+  const reduce = document.querySelector<HTMLInputElement>("#reduce-effects")!;
+  renderer.reducedEffects = reduce.checked = loadPref("reducedEffects", reducedMotion);
+  reduce.addEventListener("change", () => {
+    renderer.reducedEffects = reduce.checked;
+    savePref("reducedEffects", reduce.checked);
+    requestRender();
+  });
   Object.assign(debug, { map, camera, renderer });
 
   // Only redraw when something changed, instead of every frame.

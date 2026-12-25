@@ -15,6 +15,7 @@ export interface PlacementPreview {
 
 /** Where the map is on screen, for layers drawn on top of it (names, army flags). */
 export interface MapView {
+  reducedEffects?: boolean;
   /** Device pixels per map pixel. */
   scale: number;
   /** Where map pixel (0, 0) of the real map is, in device pixels. */
@@ -41,6 +42,7 @@ export interface MapOverlay {
  * Nations' land is a second image of the same size on top (see territoryLayer.ts).
  */
 export class MapRenderer {
+  reducedEffects = false;
   private ctx: CanvasRenderingContext2D;
   private mapImage: OffscreenCanvas;
   hovered: [number, number] | null = null;
@@ -97,15 +99,18 @@ export class MapRenderer {
     // On a wrapping map, draw one copy of the map per visible "Earth" side by side.
     // Each copy's edges are rounded to whole device pixels so neighbouring copies
     // meet exactly, with no thin seam of background between them.
-    ctx.imageSmoothingEnabled = false;
+    const detail = !this.reducedEffects && camera.zoom >= 4;
+    const view: MapView = { scale, offsetX, offsetY, dpr, copies, mapWidth: width, screenWidth: this.canvas.width,
+      screenHeight: this.canvas.height, reducedEffects: this.reducedEffects };
     const top = Math.round(offsetY);
     const bottom = Math.round(offsetY + height * scale);
     const layers: CanvasImageSource[] = [this.mapImage];
     if (this.territory) {
       this.territory.flush();
-      layers.push(this.territory.image);
+      if (!detail) layers.push(this.territory.image);
     }
     for (const layer of layers) {
+      ctx.imageSmoothingEnabled = !this.reducedEffects && (layer === this.mapImage || scale < 1);
       for (const k of copies) {
         const left = Math.round(offsetX + k * width * scale);
         const right = Math.round(offsetX + (k + 1) * width * scale);
@@ -113,9 +118,10 @@ export class MapRenderer {
       }
     }
 
+    if (detail) this.territory?.drawContours(ctx, view);
+    ctx.imageSmoothingEnabled = false;
     if (this.overlays.length) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const view: MapView = { scale, offsetX, offsetY, dpr, copies, mapWidth: width, screenWidth: this.canvas.width, screenHeight: this.canvas.height };
       for (const overlay of this.overlays) overlay.draw(ctx, view);
     }
 
@@ -124,7 +130,9 @@ export class MapRenderer {
       ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
       ctx.lineWidth = Math.max(1.5 / scale, 0.08);
-      for (const k of copies) ctx.strokeRect(hx + k * width, hy, 1, 1);
+      if (!detail || this.preview || this.cursor) {
+        for (const k of copies) ctx.strokeRect(hx + k * width, hy, 1, 1);
+      }
       if (this.preview) this.drawPreview(this.preview, hx, hy, dpr / scale, copies);
       else if (this.cursor) this.drawPreview(this.cursor, hx, hy, dpr / scale, copies);
     }

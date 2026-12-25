@@ -3,7 +3,8 @@
 import "./nationChart.css";
 import "./tips.css";
 import type { ChartPoint } from "../game/chart.ts";
-import type { WheelOutcome } from "../game/nation.ts";
+import type { Nation, WheelOutcome } from "../game/nation.ts";
+import { heraldry } from "./heraldry.ts";
 import { formatText } from "../game/text.ts";
 import type { ChartSpec } from "../game/wheels.ts";
 
@@ -14,9 +15,11 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** The flag: for now just the nation's colour on a cloth (a dashed "?" while it has none). */
-export function flagPlaceholder(title: string, color?: string): string {
-  const cloth = color
+/** Until the founding results are known the cloth only shows the map colour. */
+export function nationFlag(title: string, color?: string, nation?: Nation): string {
+  const cloth = color && nation
+    ? `<g transform="translate(4 3)">${heraldry(nation, color)}</g>`
+    : color
     ? `<path d="M4 3h22v13H4z" class="flag-cloth colored" style="fill:${escapeHtml(color)}"/>`
     : '<path d="M4 3h22v13H4z" class="flag-cloth"/><text x="15" y="12.5">?</text>';
   return `<div class="flag-frame" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">

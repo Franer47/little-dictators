@@ -972,7 +972,7 @@ export class Placement {
     const inf = this.opts.sim.influence;
     const perMonth = sheet ? inf.perMonth + inf.perStability * sheet.stats.stability.value + inf.perPopularity * sheet.stats.popularity.value : 0;
     const clock = { date: w.dateText(), speed: this.ui?.speed ?? 0, speeds: this.opts.sim.clock.speeds, influence: w.influence, perMonth };
-    showNationBar(mine && sheet && w.alive(mine.holding.id) ? { name: mine.nation.name, color: mine.color, sheet, data: this.opts.stats, clock } : null);
+    showNationBar(mine && sheet && w.alive(mine.holding.id) ? { nation: mine.nation, name: mine.nation.name, color: mine.color, sheet, data: this.opts.stats, clock } : null);
     this.ui?.setVisible(!!mine && !this.bar.hidden);
   }
 

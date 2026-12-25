@@ -121,6 +121,9 @@ export class EffectsLayer implements MapOverlay {
 
   draw(ctx: CanvasRenderingContext2D, v: MapView): void {
     if (!this.visible) return;
+    if (v.reducedEffects) {
+      this.glows.length = this.particles.length = this.texts.length = this.ripples.length = 0;
+    }
     const now = performance.now();
     const u = v.dpr;
     const width = Math.round(v.mapWidth);

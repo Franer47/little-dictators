@@ -8,6 +8,8 @@
 
 import type { GameMap } from "../map/gameMap.ts";
 import type { Territory } from "../game/territory.ts";
+import { buildContours } from "./contours.ts";
+import type { MapView } from "./mapRenderer.ts";
 
 const FILL_ALPHA = 105;
 const FILL_ALPHA_SELECTED = 150;
@@ -22,6 +24,7 @@ export class TerritoryLayer {
   /** Colour per nation id: [r, g, b]. */
   private colors: [number, number, number][] = [];
   private selected = 0;
+  private contours?: ReturnType<typeof buildContours>;
   private dirty: { x0: number; y0: number; x1: number; y1: number } | null = null;
 
   constructor(
@@ -76,9 +79,50 @@ export class TerritoryLayer {
   flush(): boolean {
     const d = this.dirty;
     if (!d) return false;
+    this.contours = undefined;
     this.ctx.putImageData(this.pixels, 0, 0, d.x0, d.y0, d.x1 - d.x0 + 1, d.y1 - d.y0 + 1);
     this.dirty = null;
     return true;
+  }
+
+  /** Cache only a padded viewport. Sampling unwrapped x positions avoids a seam
+   * or duplicate border at the map join, even while the camera crosses it. */
+  drawContours(ctx: CanvasRenderingContext2D, view: MapView): void {
+    const { offsetX, offsetY, scale, dpr, screenHeight, screenWidth } = view;
+    const left = Math.floor(-offsetX / scale);
+    const top = Math.floor(-offsetY / scale);
+    const right = Math.ceil((screenWidth - offsetX) / scale) + 1;
+    const bottom = Math.ceil((screenHeight - offsetY) / scale) + 1;
+    const b = this.contours?.bounds;
+    if (!this.contours || !b || b.left > left || b.top > top || b.right < right || b.bottom < bottom ||
+        b.right - b.left > 2 * (right - left) + 64) {
+      this.contours = buildContours(
+        { left: left - 20, top: top - 20, right: right + 20, bottom: bottom + 20 },
+        (x, y) => this.shownAt(x, y), this.selected,
+      );
+    }
+    const { fills, country, coast, highlight } = this.contours;
+    ctx.save();
+    ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
+    const fade = Math.min(1, (scale / dpr - 4) / 10);
+    for (const [id, path] of fills) {
+      const rgb = this.colors[id] ?? [255, 255, 255];
+      const alpha = (this.selected === id ? 0.61 : 0.46) - fade * 0.12;
+      ctx.fillStyle = `rgba(${rgb.join(",")},${alpha})`;
+      ctx.fill(path);
+    }
+    const stroke = (line: Path2D, color: string, width: number): void => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width * dpr / scale;
+      ctx.stroke(line);
+    };
+    ctx.lineCap = "round";
+    stroke(coast, "rgba(27,44,49,.65)", 1.05);
+    stroke(country, "rgba(255,245,216,.57)", 2.65);
+    stroke(country, "rgba(37,30,26,.86)", 1.25);
+    stroke(highlight, "#362b21", 3.7);
+    stroke(highlight, "#ffe8a8", 2);
+    ctx.restore();
   }
 
   private repaintAround(x: number, y: number): void {

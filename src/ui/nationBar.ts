@@ -4,12 +4,15 @@
 // comes from; click the name to open your nation.
 
 import "./nationBar.css";
+import type { Nation } from "../game/nation.ts";
+import { heraldry } from "./heraldry.ts";
 import { compactNumber } from "../game/numbers.ts";
 import type { StatSheet, StatsData } from "../game/stats.ts";
 import { escapeHtml, hoverTips } from "./uiBits.ts";
 import { badge, icon, ideologyColor, scoreColor, statIcon } from "./icons.ts";
 
 export interface NationBarInfo {
+  nation?: Nation;
   name: string;
   color: string;
   sheet: StatSheet;
@@ -77,7 +80,9 @@ export function showNationBar(info: NationBarInfo | null): void {
 
   bar.innerHTML = `
     <button type="button" class="nb-head" title="Open your nation">
-      <span class="nb-flag" style="background:${escapeHtml(info.color)}"></span>
+      <svg class="nb-flag" viewBox="0 0 22 13" preserveAspectRatio="none" aria-hidden="true" style="background:${escapeHtml(info.color)}">
+        ${info.nation ? heraldry(info.nation, info.color) : ""}
+      </svg>
       <span class="nb-title"><span class="nb-you">Your nation</span><span class="nb-name"></span></span>
     </button>
     <div class="nb-items">

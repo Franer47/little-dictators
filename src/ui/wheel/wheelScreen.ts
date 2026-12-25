@@ -18,7 +18,7 @@ import { WheelSounds, type SoundStyle } from "./sound.ts";
 import { TAU, angleToShow, fractionAtPointer, sliceAt, sliceEdges, ticksPassed, type WheelView } from "./wheelView.ts";
 import type { LandRoom } from "../../game/room.ts";
 import { compactNumber } from "../../game/numbers.ts";
-import { escapeHtml, flagPlaceholder, formatText, hideTips, hoverTips, nationChart, outcomeTip, skullIcon, speakerIcon } from "../uiBits.ts";
+import { escapeHtml, nationFlag, formatText, hideTips, hoverTips, nationChart, outcomeTip, skullIcon, speakerIcon } from "../uiBits.ts";
 
 type Style = SoundStyle;
 type Phase = "ready" | "spinning" | "landing" | "result" | "final";
@@ -178,7 +178,7 @@ class WheelScreen {
         </section>
         <aside class="ws-card">
           <div class="card-head">
-            ${flagPlaceholder(this.text(this.opts.color ? "flagColor" : "flagSoon"), this.opts.color)}
+            ${nationFlag(this.text(this.opts.color ? "flagColor" : "flagSoon"), this.opts.color)}
             <div class="card-titles">
               <div class="card-kicker">${t("cardTitle")}</div>
               <div class="card-name-row">
@@ -772,6 +772,7 @@ class WheelScreen {
   private reveal(): void {
     const nation = this.roller.nation(this.opts.mapName);
     this.nation = nation;
+    this.el.card.querySelector(".flag-frame")!.outerHTML = nationFlag(this.text("flagColor"), this.opts.color, nation);
     this.root.classList.remove("doom", "golden");
     this.showSkull(false);
     if (this.data.chart) this.el.chart.innerHTML = nationChart(this.data.chart, nation.record.chart, this.text("chartTitle"));
@@ -876,6 +877,7 @@ class WheelScreen {
     if (!next) return;
     hideTips();
     this.nation = next;
+    this.el.card.querySelector(".flag-frame")!.outerHTML = nationFlag(this.text("flagColor"), this.opts.color, next);
     const left = REROLLS - next.record.rerolls!.length;
     this.el.credits.textContent = this.text("reviewCount", { n: left });
     const old = describeOutcome(before.results[id]).main;

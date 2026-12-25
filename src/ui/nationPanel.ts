@@ -1,4 +1,4 @@
-// The nation panel in the bottom-right corner of the map: flag placeholder, name and a few
+// The nation panel in the bottom-right corner of the map: flag, name and a few
 // key results. Click it to open the creation record (everything rolled for the nation).
 // One nation at a time: showing another replaces it (click a nation on the map).
 // Above it, once the nation has land, its stat sheet (src/game/stats.ts): point at a stat
@@ -8,7 +8,7 @@ import "./nationPanel.css";
 import { describeOutcome, type Nation } from "../game/nation.ts";
 import { resultGroups, type WheelData } from "../game/wheels.ts";
 import type { StatSheet, StatsData } from "../game/stats.ts";
-import { escapeHtml, flagPlaceholder, formatText, hideTips, hoverTips, nationChart, oddsText, outcomeTip } from "./uiBits.ts";
+import { escapeHtml, nationFlag, formatText, hideTips, hoverTips, nationChart, oddsText, outcomeTip } from "./uiBits.ts";
 import { loadPref, savePref } from "./prefs.ts";
 import { badge, ideologyColor, scoreColor, statIcon } from "./icons.ts";
 
@@ -88,7 +88,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
     </section>
     ${extras.stats ? statsBox(extras.stats.sheet, extras.stats.data) : ""}
     <button type="button" class="np-summary" title="${text("panelHint")}" aria-expanded="false">
-      ${flagPlaceholder((extras.color ? data.text.flagColor : data.text.flagSoon) ?? "", extras.color)}
+      ${nationFlag(nation.name, extras.color, nation)}
       <span class="np-text">
         <span class="np-name"></span>
         <ul class="np-facts">${landFact}${facts}</ul>

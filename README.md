@@ -585,6 +585,17 @@ words.
 
 ## Map edges
 
+Zoom in to four screen pixels per tile for smooth political boundaries. Curves
+follow the centres of neighbouring cells and preserve the underlying ownership
+grid. Outlines cross the east–west seam, and the selected border has a gold
+edge. Open **ⓘ** and choose **Simple borders and fewer effects** to use the
+original raster boundaries and hide battle particles, ripples and conquest glow.
+The setting is remembered. Battle markers remain visible.
+
+National flags use the country's map colour. Culture and religion determine
+the pattern, government determines the emblem, and ideology determines the
+ink. The emblem gains a gold rim for a golden founding result.
+
 The Earth wraps east–west: keep panning right and you come back around from the left,
 like in Hearts of Iron. It doesn't wrap north–south: at the furthest zoom the map's
 height exactly fills the screen, and you can't pan past the top or bottom edge.

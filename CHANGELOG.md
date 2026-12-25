@@ -9,6 +9,9 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   peaceful borders. A missing shipment can leave smiths idle or families short of food.
 
 ### Campaign preview
+- Towns form around local jobs. Zoom in for their names and resident counts. Check
+  Population for the largest settlement and GDP for the production bonus. Capturing
+  a town brings its residents with it, and older saves can grow towns too.
 - You can build past five sites of each kind. Later sites give smaller bonuses.
   Growing nations can run more projects at once, and your orders come first.
   Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
@@ -20,6 +23,9 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   population from newly settled territory and the camera returns to your realm.
 - Important letters still arrive after 300 news items. Spectators can watch after
   losing their country without a repeated defeat notice.
+- Zoom in for curved borders and more visible terrain. The map info panel
+  offers simpler borders and fewer effects. Nations now get a flag based
+  on their founding results.
 - Founding now has 17 categories. Culture shapes names, while economic specialisation,
   military tradition and a national weakness change starting strengths. The six ability
   tiers run from common to mythic. Government and identity each have a 5.5% chance of a
@@ -363,18 +369,6 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   River line. Later: rivers between nations belong to nobody, national waters
   that foreign armies can't enter without war/alliance/access, and digging canals.
 - Forest biomes tried (PR #3) and dropped. The terrain list stays short.
-
-### Changed
-- You can build past five sites of each kind. Later sites give smaller bonuses.
-  Growing nations can run more projects at once, and your orders come first.
-  Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
-- Conquest transfers every building and unfinished project on the captured land.
-  World news lists the sites you gained or lost.
-
-### Added
-- Towns form around local jobs. Zoom in for their names and resident counts. Check
-  Population for the largest settlement and GDP for the production bonus. Capturing
-  a town brings its residents with it, and older saves can grow towns too.
 
 ## 2026-10-19
 
