@@ -200,6 +200,8 @@ export class World {
   /** The player's paint: 0 none, 1 war goal, 2 defend, 3 develop (one value per map pixel). */
   paint: Uint8Array;
   rng: Rng;
+  /** Monthly news is independent of the rolling history limit. */
+  private tickEvents?: GameEvent[];
   private nextWarId = 1;
   private landDirty = true;
   /** Pixels that changed owner since the screen last repainted them. */
@@ -492,7 +494,7 @@ export class World {
   /** One month passes. */
   tick(): TickResult {
     const result: TickResult = { changedPixels: [], events: [], newYear: false, playerFell: false };
-    const before = this.events.length;
+    this.tickEvents = result.events;
     this.month++;
     if (this.month === 12) {
       this.month = 0;
@@ -500,6 +502,7 @@ export class World {
       result.newYear = true;
     }
     const mine = this.mineId;
+    const wasAlive = this.alive(mine);
     const g = this.sim.growth;
 
     this.live.forEach((l, i) => {
@@ -581,9 +584,9 @@ export class World {
     // Nations with no land left have fallen.
     result.changedPixels = this.takeChanged();
     if (result.changedPixels.length) this.checkFallen();
-    if (mine && !this.alive(mine)) result.playerFell = true;
+    if (wasAlive && !this.alive(mine)) result.playerFell = true;
     this.recompute(false);
-    result.events = this.events.slice(before);
+    this.tickEvents = undefined;
     return result;
   }
 
@@ -620,7 +623,9 @@ export class World {
   }
 
   log(kind: EventKind, text: string, nations: number[], at?: number): void {
-    this.events.push({ year: this.year, month: this.month, kind, text, nations, ...(at !== undefined && at >= 0 ? { at } : {}) });
+    const event = { year: this.year, month: this.month, kind, text, nations, ...(at !== undefined && at >= 0 ? { at } : {}) };
+    this.events.push(event);
+    this.tickEvents?.push(event);
     if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
   }
 

@@ -29,6 +29,7 @@ the wheel (below) while the map loads in the background.
 The default **Brass** wheel has a calibrated rim and compass rose. **Retro pixel**
 is also available. You can change the style between spins.
 
+The campaign opens in **1444**. Starting income and density estimates use the original circa-1500 data.
 There are **17 founding categories**. Choose **Spin the rest** at any time
 to jump to review. A category can take several draws.
 
@@ -155,19 +156,20 @@ show each nation's **colour**, which is its flag for now.
 - The land then **grows out from that spot** in a second or two. Only the rolled land size
   determines the initial target area.
 - **Next nation** goes back to the wheel for another one. The list in the top-right corner
-  shows the **top 3 nations by land plus yours** (marked "You"), under e.g. "925 nations ·
+  shows the **top 3 nations by land plus yours** (marked "You"), under e.g. "370 nations ·
   100% of the world". The arrow opens the full list (biggest first, it scrolls) and closes it
   again; it remembers your choice. Click a row, or a nation on the map, to see it in the
   corner panel. Hovering the map shows who owns the land.
-- **Fill the world** rolls and places nations until **95% of the land is taken** (or no gap
-  of 60,000 km² is left): usually 900–1,000 nations, in about 3 seconds, and you can watch the map fill
-  up ("Filling the world… 241 nations · 28%"). Coasts and riverbanks fill first, then the
+- **Fill the world** places up to 370 nations, stopping sooner at 95% land coverage or
+  when suitable gaps run out. A size bias favours larger rolls on open land during
+  automatic placement. Your own land wheel keeps its full range. The view returns to
+  your nation when Fill finishes. Coasts and riverbanks fill first, followed by
   inland gaps. Fill picks each nation's spot first and then rolls its land size for the
   free patch around it: sizes that wouldn't fit there are left off the wheel (and so are
   the two smallest, City-state and Tiny, so Fill doesn't make dot-sized nations; your own
   wheel still has them), so an island
   gets an island-sized nation while the middle of Africa, settled late, still gets big
-  ones. Then the **last 5% and the leftover bits** (small gaps, islands, slivers between
+  ones. Then the **remaining land** (small gaps, islands, slivers between
   borders) go to the nearest nations instead of to lots of tiny new ones, which spread up to 10 pixels at a time into them (across water to
   reach islands), so **every piece of land is owned** when the game starts. Fill picks colours so
   that nations that touch never share one (with 60+ nations, colours repeat elsewhere).
@@ -414,9 +416,11 @@ lists anything that looks absurd for 1500; `game.sheet(1)` is the first nation's
 
 ## Playing: time runs
 
-Once your nation is on the map the **clock** starts (paused, in January 1500): press **▶**
+Once your nation is on the map the **clock** starts (paused, in January 1444): press **▶**
 in the top strip or **Space**, and pick a speed with the buttons or keys **1–3** (×1, ×3,
-×10). A month lasts about 3.5 seconds at normal speed, so 1500 → 2000 is about six hours.
+×10). A month lasts 1.1 seconds at normal speed. The campaign runs about 86 minutes
+excluding pauses. In January 1836 the clock pauses for a summary. Choose **Keep playing**
+to continue with annual autosaves, or **Stay paused** to inspect your world.
 Every month each nation's money, people and development change, buildings get built,
 divisions train, and wars are fought. The top strip shows the date, your influence and your
 nation's numbers; the corner panel updates as time runs.

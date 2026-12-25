@@ -2,9 +2,10 @@
   "about": "How the world runs once the clock starts (milestone 4): time, influence, buildings, what computer-run nations do, wars and peace. Used by src/sim/. Money is in today's US dollars. Building effects use the same modifiers as the stats file (1500-stats.json): \"+8%\" changes a number by a share, \"+5\" adds points. Reload the page to see changes.",
 
   "clock": {
-    "about": "One tick is one month. 'msPerMonth' is how long a month lasts at normal speed (3500 ms ≈ 42 s a year ≈ 6 hours from 1500 to the 2000s). 'speeds' are the speed buttons (× normal).",
-    "startYear": 1500,
-    "msPerMonth": 3500,
+    "about": "One tick advances one month. At 1.1 seconds a month the campaign takes about 86 minutes at normal speed, excluding pauses. The end year offers a summary and the option to keep playing.",
+    "startYear": 1444,
+    "endYear": 1836,
+    "msPerMonth": 1100,
     "speeds": [1, 3, 10]
   },
 

@@ -74,6 +74,8 @@ export interface FillRules {
   minArea: number;
   /** …or after this many nations or tries. */
   maxNations: number;
+  /** Bias automatic rolls toward larger states on open land. */
+  sizeBias?: number;
   maxAttempts: number;
   /** Fill leaves land sizes below this (km²) off its nations' wheel (no dot-sized nations). */
   smallestRoll?: number;

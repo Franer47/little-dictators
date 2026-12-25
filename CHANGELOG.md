@@ -6,6 +6,17 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 ## Unreleased
 
 ### Campaign preview
+- You can build past five sites of each kind. Later sites give smaller bonuses.
+  Growing nations can run more projects at once, and your orders come first.
+  Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
+- Conquest transfers every building and unfinished project on the captured land.
+  World news lists the sites you gained or lost.
+- New campaigns run from 1444 to 1836 in about 86 minutes at normal speed.
+  Check your results at the end, then keep playing with yearly autosaves.
+- Fill creates up to 370 nations with larger states on open land. Your country gains
+  population from newly settled territory and the camera returns to your realm.
+- Important letters still arrive after 300 news items. Spectators can watch after
+  losing their country without a repeated defeat notice.
 - Founding now has 17 categories. Culture shapes names, while economic specialisation,
   military tradition and a national weakness change starting strengths. The six ability
   tiers run from common to mythic. Government and identity each have a 5.5% chance of a
@@ -347,13 +358,6 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   River line. Later: rivers between nations belong to nobody, national waters
   that foreign armies can't enter without war/alliance/access, and digging canals.
 - Forest biomes tried (PR #3) and dropped. The terrain list stays short.
-
-### Changed
-- You can build past five sites of each kind. Later sites give smaller bonuses.
-  Growing nations can run more projects at once, and your orders come first.
-  Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
-- Conquest transfers every building and unfinished project on the captured land.
-  World news lists the sites you gained or lost.
 
 ## 2026-10-19
 

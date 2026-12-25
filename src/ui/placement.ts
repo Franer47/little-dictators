@@ -417,11 +417,13 @@ export class Placement {
     this.state = "filling";
     this.opts.renderer.preview = null;
     this.update();
-    const { percent, minArea, maxNations, maxAttempts, absorbSteps, batchArea, smallestRoll } = this.opts.data.fill;
+    const { percent, minArea, maxNations, maxAttempts, absorbSteps, batchArea, smallestRoll, sizeBias } = this.opts.data.fill;
     const spotRules = { ...this.opts.data.start, minArea };
     const started = performance.now();
     let full = false;
-    let lastId = 0;
+    // Previously placed nations already have a live population. Only new land they
+    // absorb gets the founding density. Preserve all prior growth, orders and savings.
+    const previousAreas = this.world.live.map((_, i) => this.nations[i].holding.area);
     // Looking over the free land is the slow part on a big map, so one look (a survey) is used
     // for a batch of nations: about one per `batchArea` km² of free land (fewer as it fills),
     // keeping each batch's nations apart. A failed spot with an old survey just takes a new one.
@@ -445,7 +447,6 @@ export class Placement {
       }
       this.pending = pending;
       const placed = this.place(spot[0], spot[1], "fill")!;
-      lastId = placed.holding.id;
       batch.push(placed.holding);
       batchLeft--;
       fresh = false;
@@ -480,14 +481,13 @@ export class Placement {
       const pocket = this.territory.pocketAt(start);
       // Fill leaves out the smallest land sizes (city-states, tiny lands): on a full world they
       // only make dot-sized nations. Your own wheel still has them.
-      const room = { region: this.regionName, left: pocket, taken: 0, biggestGap: pocket, smallest: smallestRoll };
+      const room = { region: this.regionName, left: pocket, taken: 0, biggestGap: pocket, smallest: smallestRoll, sizeBias };
       const pending: Pending = { nation: rollNation(this.opts.wheels, this.opts.mapName, createRng(this.nextSeed()), room), color: "" };
       const target = rolledArea(pending.nation);
       const x = start % this.opts.map.width;
       if (this.territory.roomAt(start, target) >= Math.min(minArea, target)) {
         this.pending = pending;
         const placed = this.place(x, (start - x) / this.opts.map.width, "fill")!;
-        lastId = placed.holding.id;
         batch.push(placed.holding);
         batchLeft--;
         fresh = false;
@@ -510,13 +510,19 @@ export class Placement {
       const share = Math.round(this.territory.ownedShare(this.region) * 100);
       console.log(`Fill: ${this.nations.length} nations, ${share}% of ${this.regionName}, in ${Math.round(performance.now() - started)} ms`);
     }
+    previousAreas.forEach((area, i) => {
+      const { nation, holding } = this.nations[i];
+      const rolledPeople = nation.results[this.opts.stats.inputs.people]?.estimate?.value ?? 0;
+      const added = holding.area - area;
+      if (added > 0 && holding.rolledArea > 0) this.world.live[i].population += added * rolledPeople / holding.rolledArea;
+    });
     const filled = performance.now();
     this.refreshStats();
     if (import.meta.env.DEV) console.log(`Stats for ${this.nations.length} nations: ${Math.round(this.statsMs)} ms (fill itself ${Math.round(filled - started)} ms)`);
     this.pending = null;
     this.state = "idle";
     this.note = "";
-    if (lastId) this.showNation(lastId);
+    if (this.world.alive(this.world.mineId)) this.focusNation(this.world.mineId);
     this.update();
     this.opts.requestRender();
   }
@@ -842,7 +848,7 @@ export class Placement {
   /** Saves the game in the browser (every year, and when the page closes). */
   async save(): Promise<boolean> {
     const mine = this.nations.find((n) => n.mine);
-    if (!mine || !this.world.live.length) return false;
+    if (!mine || !this.world.live.length || this.state === "filling") return false;
     const save: GameSave = {
       version: 1,
       savedAt: new Date().toISOString(),
@@ -1081,7 +1087,7 @@ export class Placement {
       </header>
       <ol class="nl-rows"></ol>
       <footer>
-        <button type="button" class="nl-fill" title="Make and place nations until ${this.opts.data.fill.percent}% of ${escapeHtml(this.regionName)}'s land is taken; then the nations spread into what's left">Fill ${escapeHtml(this.regionName)}</button>
+        <button type="button" class="nl-fill" title="Create up to ${this.opts.data.fill.maxNations} nations until ${this.opts.data.fill.percent}% of ${escapeHtml(this.regionName)}'s land is taken; then the nations spread into what's left">Fill ${escapeHtml(this.regionName)}</button>
         <button type="button" class="nl-clear" title="Remove every nation from the map">Clear</button>
       </footer>`;
     document.body.append(this.bar, this.list);
@@ -1121,7 +1127,7 @@ export class Placement {
     } else if (this.state === "growing" && this.growth) {
       const placed = this.nations[this.growth.holding.id - 1];
       html = `<div class="pb-main">${swatch(placed.color)}<span><b>${escapeHtml(placed.nation.name)}</b> is taking its land…</span></div>`;
-    } else if (this.state === "idle") {
+    } else if (this.state === "idle" && this.territory.ownedShare(this.region) < 1) {
       const last = this.nations[this.nations.length - 1];
       const info = last
         ? `${swatch(last.color)}<span><b>${escapeHtml(last.nation.name)}</b> · Land ${escapeHtml(landText({ rolled: last.holding.rolledArea, target: last.holding.targetArea, actual: last.holding.area }, this.opts.wheels))}</span>`
@@ -1132,7 +1138,8 @@ export class Placement {
   }
 
   private updateList(): void {
-    const share = Math.round(this.territory.ownedShare(this.region) * 100);
+    const owned = this.territory.ownedShare(this.region);
+    const share = Math.round(owned * 100);
     this.list.querySelector(".nl-title")!.textContent = `${this.nations.length} ${this.nations.length === 1 ? "nation" : "nations"}`;
     this.list.querySelector(".nl-count")!.textContent = `· ${share}% of ${this.regionName}`;
     const km = (v: number): string => Math.round(v).toLocaleString("en-US");
@@ -1161,7 +1168,7 @@ export class Placement {
         </li>`;
       })
       .join("");
-    (this.list.querySelector(".nl-fill") as HTMLButtonElement).disabled = this.state === "wheel" || this.state === "filling";
+    (this.list.querySelector(".nl-fill") as HTMLButtonElement).disabled = owned >= 1 || this.state === "wheel" || this.state === "filling";
     (this.list.querySelector(".nl-clear") as HTMLButtonElement).disabled = this.state === "filling";
     this.list.querySelector(".nl-rows li.selected")?.scrollIntoView({ block: "nearest" });
   }

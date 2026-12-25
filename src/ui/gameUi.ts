@@ -152,7 +152,7 @@ export class GameUi {
   private frame = (now: number): void => {
     const dt = Math.min(250, now - this.lastFrame);
     this.lastFrame = now;
-    if (this.speed && this.host.canRun()) {
+    if (this.speed && this.dialog.hidden && this.host.canRun()) {
       const w = this.host.world();
       this.acc += dt * this.speeds[this.speed - 1];
       // At most one month per frame, so even the fastest speed stays smooth.
@@ -169,6 +169,7 @@ export class GameUi {
   };
 
   private onKey(e: KeyboardEvent): void {
+    if (!this.dialog.hidden) return;
     if ((e.target as HTMLElement | null)?.closest?.("input, textarea") || this.menu.hidden) return;
     if (e.code === "Space") {
       e.preventDefault();
@@ -186,7 +187,16 @@ export class GameUi {
     if (r.events.length) this.renderFeed();
     this.updateBadges();
     // Big news about your nation comes as a letter, and the game waits for you.
-    const mine = this.host.world().mineId;
+    const w = this.host.world();
+    const mine = w.mineId;
+    // Show this only when the calendar crosses the boundary. Loading January
+    // of the end year or continuing in sandbox mode does not trigger it again.
+    if (r.newYear && w.year === w.sim.clock.endYear) {
+      this.setSpeed(0);
+      this.host.save();
+      this.showCampaignSummary(r.playerFell);
+      return;
+    }
     const big = r.events.filter(
       (e) => e.nations.includes(mine) && (e.kind === "war" || e.kind === "peace" || e.kind === "threat" || e.kind === "coalition" || e.kind === "revolt" || (e.kind === "diplomacy" && e.text.includes("no longer"))),
     );
@@ -198,7 +208,6 @@ export class GameUi {
     }
     if (this.panel && r.newYear) this.renderPanel();
     else if (this.panel === "wars" || this.panel === "build") this.renderPanel();
-    const w = this.host.world();
     if (r.newYear && (w.year - w.sim.clock.startYear) % w.sim.save.everyYears === 0) this.host.save();
     if (r.playerFell) {
       this.setSpeed(0);
@@ -546,6 +555,27 @@ export class GameUi {
 
   // ---------------------------------------------------------------- when your nation falls
 
+  private showCampaignSummary(fell: boolean): void {
+    const w = this.host.world();
+    const mine = w.mineId;
+    const here = w.sheets[mine - 1]?.stats;
+    const surviving = w.live.filter((l) => l.alive).length;
+    const report = here && w.alive(mine)
+      ? `<p><b>${escapeHtml(w.name(mine))}</b> · ${escapeHtml(here.land.text)}</p>
+         <p>${escapeHtml(here.population.text)} people · ${escapeHtml(here.gdp.text)} GDP · ${w.live[mine - 1].sites.length} buildings</p>`
+      : "<p>Your nation has fallen.</p>";
+    this.dialog.innerHTML = `<div class="gd-box">
+      <span class="gd-date">${w.sim.clock.startYear} – ${w.sim.clock.endYear}</span>
+      <h2>Campaign complete</h2>
+      ${report}
+      <p>${surviving} nations remain · ${w.wars.length} active wars</p>
+      <p class="gd-small">You can keep playing beyond ${w.year}. Annual autosaves continue.</p>
+      <div class="gd-actions">${fell ? '<button type="button" class="gp-btn primary" data-dlg="fallen">Next</button>' :
+        '<button type="button" class="gp-btn" data-dlg="close">Stay paused</button><button type="button" class="gp-btn primary" data-dlg="continue">Keep playing</button>'}</div>
+    </div>`;
+    this.dialog.hidden = false;
+  }
+
   private showFallen(): void {
     const w = this.host.world();
     this.dialog.innerHTML = `<div class="gd-box"><h2>Your nation has fallen</h2>
@@ -572,11 +602,12 @@ export class GameUi {
 
   /** The short guide (first time, and from the How to button). */
   private showHowTo(): void {
+    if (!this.dialog.hidden) return;
     const w = this.host.world();
     const c = w.sim.influence.costs;
     this.dialog.innerHTML = `<div class="gd-box howto"><h2>How to play</h2>
       <ol>
-        <li><b>Start the clock</b> with ▶ in the top strip (or <b>Space</b>); keys <b>1 2 3</b> set the speed. A month passes every few seconds.</li>
+        <li><b>Start the clock</b> with ▶ in the top strip (or <b>Space</b>); keys <b>1 2 3</b> set the speed. A month lasts ${w.sim.clock.msPerMonth / 1000} seconds at normal speed. The campaign runs from ${w.sim.clock.startYear} to ${w.sim.clock.endYear}, with the option to keep playing.</li>
         <li><b>Your nation runs itself</b>, like every other nation: it builds, recruits, makes friends and enemies. You <b>guide</b> it with <b>influence ✦</b>, which you earn every month.</li>
         <li><b>Build</b>, <b>Army</b> and <b>Wars</b> on the left let you push it: a building (✦${c.build}), divisions (✦${c.recruit} each; your armies go to the fronts by themselves, or command them in Army), better or worse relations, an alliance, war (✦${c.declareWar}) or peace. It can say no, and tells you why.</li>
         <li><b>Right-click</b> any nation for diplomacy. <b>Brushes</b> paint land you want (War goal), land to guard (Defend) and land to grow (Develop).</li>
@@ -603,6 +634,8 @@ export class GameUi {
       return;
     }
     if (act === "close") return;
+    if (act === "fallen") return this.showFallen();
+    if (act === "continue") return this.setSpeed(this.lastSpeed);
     if (act === "pick") {
       this.pickingNation = true;
       this.toast("Click any nation on the map to guide it.", true);
