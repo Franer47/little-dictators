@@ -13,6 +13,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 ### Map
 - Coastlines and rivers stay distinct from the land as you zoom. Elevation
   lines reveal mountain slopes up close. Borders stay sharp at normal zoom.
+- Nine illustrated buildings appear as you zoom in. A gold ring tracks construction.
+  Nearby projects share a count, and small crowded capitals get a pointer to the site.
 - New atlas colours, ocean shading, relief and a fine geographic grid. Switch between
   banners, political colours and terrain. Your standard has a gold crossbar.
   Flags carry the same emblems as the country cards and give towns and wonders space.

@@ -5,7 +5,7 @@ import { compactNumber } from "../game/numbers.ts";
 
 /** Detailed map labels. Cull before drawing, with priority for the player's towns. */
 export class SettlementLayer implements MapOverlay {
-  constructor(private world: () => World, private reserved: { x: number; y: number; width: number; height: number }[] = []) {}
+  constructor(private world: () => World, private reserved: { x: number; y: number; width: number; height: number; site?: boolean }[] = []) {}
 
   draw(ctx: CanvasRenderingContext2D, view: MapView): void {
     const zoom = view.scale / view.dpr;
@@ -34,13 +34,14 @@ export class SettlementLayer implements MapOverlay {
           const detail = zoom >= 6;
           const label = detail ? town.name + "  ·  " + compactNumber(Math.round(town.residents), w.opts.stats.numberSuffixes) : town.name;
           const width = ctx.measureText(label).width + 14;
-          if (this.reserved.some(p => Math.abs(sy - p.y) < p.height/2 + 30 && Math.abs(sx - p.x) < (width + p.width)/2)) continue;
-          if (used.some((p) => Math.abs(sy - p.y) < 36 && Math.abs(sx - p.x) < (width + p.width) / 2 + 3)) continue;
-          used.push({ x: sx, y: sy, width });
+          const site = this.reserved.find(p => p.site && Math.abs(p.x - sx) < p.width/2 && Math.abs(p.y - sy) < p.height/2);
+          const top = site ? site.y + site.height/2 + 4 : sy + (detail ? 12 : 6);
+          if (this.reserved.some(p => p !== site && Math.abs((site ? top + 9 : sy) - p.y) < p.height/2 + (site ? 11 : 30) && Math.abs(sx - p.x) < (width + p.width)/2)) continue;
+          if (used.some((p) => Math.abs(top - p.y) < 36 && Math.abs(sx - p.x) < (width + p.width) / 2 + 3)) continue;
+          used.push({ x: sx, y: top, width });
           const edge = id === mine ? "#ffdb88" : "#ede4ce";
           const dark = "#271e19";
           // The job icon remains centred on the site at high zoom.
-          const top = sy + (detail ? 12 : 6);
           ctx.fillStyle = "rgba(32,24,18,0.92)";
           ctx.strokeStyle = edge;
           ctx.lineWidth = 1;
@@ -50,7 +51,7 @@ export class SettlementLayer implements MapOverlay {
           ctx.stroke();
           ctx.fillStyle = edge;
           ctx.fillText(label, sx, top + 9);
-          if (detail) continue;
+          if (detail || site) continue;
           const house = (cx: number, cy: number, height: number): void => {
             ctx.fillStyle = edge;
             ctx.strokeStyle = dark;
