@@ -11,6 +11,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   tiers run from common to mythic. Government and identity each have a 5.5% chance of a
   rare branch until one is drawn. Golden legacies replace jackpots that doubled land,
   population or wealth.
+- Population density now shows fractional values on the founding card, so a sparse
+  country's headcount matches its area and displayed density.
 
 ### Added
 - Small countries can recruit smaller divisions. The Army panel shows field power

@@ -29,68 +29,33 @@ the wheel (below) while the map loads in the background.
 The default **Brass** wheel has a calibrated rim and compass rose. **Retro pixel**
 is also available. You can change the style between spins.
 
-The game starts in **1500**, and every wheel fits that time: kingdoms, sultanates,
-khanates and merchant republics, no juntas or GDP talk. One big wheel is spun once per
-question, **11 spins** in this order:
+There are **17 founding categories**. Choose **Spin the rest** at any time
+to jump to review. A category can take several draws.
 
-1. **Government**: Feudal Monarchy, Elected Monarchy, Sultanate, Khanate, Imperial
-   Bureaucracy, Merchant Republic, Noble Republic, City-State, Theocracy, Knightly Order,
-   Tribal Confederation, Chiefdom, Despot Rule, Warlord Rule, Regency, and a **rare pull**
-   (below).
-2. **Land size**: a range, then the exact area in km² (never more than 800,000 km², about
-   2.25× Germany), with a comparison such as "≈ the size of Portugal". Most nations are
-   modest to large (60,000–360,000 km², about 2 in 3 rolls); very big and very small lands
-   are rare (360,000+ km²: 12%, under 25,000 km²: 10%).
-3. **Population density**: Empty … Crowded, then the exact people per km². **Population =
-   land × density**, so a tiny land can never hold millions of people.
-4. **Wealth**: Very poor … Very rich, then the exact output per person.
-   **GDP = population × output per person**, in today's dollars.
-5. **Bonus resources**: spun **3 times**, never the same one twice (grain, iron, silk,
-   spices, furs…). Other resources will come from the land itself later.
-6. **Ideology**: Traditionalist, Expansionist, Trade-minded, Fanatical, Humanist,
-   Isolationist, Militarist, Reformist, Honour-bound, Tolerant, Seafaring, Scholarly,
-   Pragmatic, and a **rare pull**.
-7. **History**: one story card, e.g. "Recent civil war", "Former empire", "Golden age".
-8. **Stability**: Collapsing … Rock solid.
-9. **Popularity**: Hated … Revered.
-10. **Bonus spin**: slices like "Seeks revenge", "Mandatory enlistment", "Open borders" or
-    "Patron of the arts". Each sits at a spot on the nation chart (below); the nearer it is
-    to the nation's dot, the bigger its slice.
-11. **Golden spin**: first a golden chance wheel. The closer the nation's dot is to a
-    corner of the chart, the bigger the chance (up to 60%; about 1 nation in 14 wins). Then
-    a gold wheel: half of it doubles something (land, people or wealth, and everything
-    that follows from it, even past the usual limits), half is 4 traits for the nation's
-    corner ("Wants to become rich", "A world police officer", "Ruthless to others", "Has
-    insane conquering ambitions"…).
+| Draws | Results | What to look for |
+|---|---|---|
+| 1–4 | Government, national identity, culture and religion | Government and identity shape institutions. Culture influences names. Faith is recorded for future politics. |
+| 5–7 | Land, population density, starting development | Area × density gives the population estimate. Multiply by output per person for GDP. Placement adjusts these estimates to the land you actually get. |
+| 8–10 | Economy, three distinct resources, military tradition | A specialist economy has trade-offs. A household guard costs more per soldier than a levy. |
+| 11–14 | Society, history, national talent, weakness | Society sets initial stability. Your earlier results affect the odds of each talent. |
+| 15–17 | Unique ability, destiny, golden spin | Abilities have activation conditions. Destiny influences popularity. The final chance depends on where the country sits on the nation chart. |
 
-On the number wheels (land, density, wealth) the second spin's slices show what you'd get
-(e.g. "1.4M" people or "$4.2B"), so you can see the numbers add up.
+Government and national identity each have a 5.5% rare branch until one triggers.
+That gives roughly 10.7% of countries a rare founding result before rerolls.
+The separate ability wheel uses the following distribution.
 
-**Rare pulls**: Government and Ideology each have one thin black slice with red edges and
-no label, 1.5% of the wheel. Landing on it is "something terrible for the whole world": the
-screen darkens, the wheel's centre turns into a skull, and a dark wheel picks one of 7
-rare results: governments Eternal Republic, Absolute Monarchy, Stratocracy, Necrocracy,
-Syndicalist Federation, Oligarchic Republic, Monastic State; ideologies Eternalism,
-Ultranationalism, Satanism, Syndicalism, Sacred Nation, Divine Imperialism,
-Apocalypticism. A nation gets at most one rare pull (once it has one, the other wheel's
-black slice is gone), so about 3% of nations get one.
+| Ability | Chance | Condition | Extra strength |
+|---|---:|---|---|
+| Hearth oath | 30% | Own a farm | Grain estates |
+| Master masons | 28% | Own a workshop | Craft guilds |
+| Hidden roads | 22% | Be at war | Town watch |
+| Mirror school | 13% | Own a school | Officer schools |
+| Phoenix pact | 5% | Be in debt | Public banks |
+| Veil of souls | 2% | Be at war | Mass levy |
 
-![A rare pull](docs/rare-pull.jpg)
-
-**The nation chart**: every result pushes the nation's dot left (liberal, democratic,
-peaceful) or right (nationalist, dictatorship), and down (miserable) or up (a good life).
-The finished card and the creation record show where it ended up.
-
-![The bonus spin](docs/bonus-spin.jpg)
-
-The results collect on the nation card in groups (Power, Land & wealth, Story & bonuses). Point at a result (or tab to it) to see what it means and how likely it was. After the
-last spin the nation gets a name made from its government and ideology, e.g. "Sultanate of
-Al-Basra", "Iron Khanate of Kharkhorum" or "Holy Prince-Bishopric of Witenberg" (click it
-to rename, or press the dice for a new one), and **Continue to map** takes you to the map.
-The nation panel in the bottom-right corner shows the name and key results; click it for
-the **creation record** (every roll, its odds, the date and the random seed). Esc closes it.
-
-![The finished nation card](docs/nation-card-1500.jpg)
+A matching economy or tradition doubles the ability's effect while it is active.
+Hover a result to see details. Click the country name to edit it. Choose **Continue
+to map** when ready. Open the country's card on the map to review its founding record.
 
 **Review your nation.** After the last spin, you have three optional rerolls for the
 whole card. Click ↻ next to any category to try it again. One reroll replaces the
@@ -118,7 +83,7 @@ Everything on the wheels is in data files, so you can change it without touching
 - **`public/data/wheels.json`** says which era the game uses (`"era": "1500"`), where each
   era's file is (`eras`), and has every word shown on the wheel screen, card and panel
   (`text`).
-- **`public/data/eras/1500.json`** has the 1500 wheels, in spin order, plus the name parts.
+- **`public/data/eras/1500.json`** has the campaign wheels in spin order and the name parts. The original dataset ID stays stable for the tuning tools.
   Later eras get their own file next to it.
 
 In an era file:
@@ -138,8 +103,7 @@ In an era file:
   corner, plus those with no `at`). `gate` adds the golden chance wheel first
   (`maxChance` in a corner, `power` = how fast it falls toward the middle). A slice's
   `"effect": { "multiply": { "land": 2 } }` doubles that result.
-- **Wheels**: `"off": true` keeps a wheel in the file without spinning it (Culture and
-  Religion are kept like this for later); `"picks": 3` spins a wheel 3 times with no
+- **Wheels**: `"off": true` keeps a wheel in the file without spinning it when disabled. `"picks": 3` spins a wheel 3 times with no
   repeats; `resultName` is what the card calls the result ("Population" for the density
   wheel).
 - **Number wheels** (with a `number` block): each slice has a `range` of `[low, high]`.
@@ -189,7 +153,7 @@ show each nation's **colour**, which is its flag for now.
   mouse is roughly how big the nation will get; a red cross means it can't start there
   (sea, lakes, rivers, ice or another nation).
 - The land then **grows out from that spot** in a second or two. Only the rolled land size
-  matters for now (a golden "Double land" simply means more land).
+  determines the initial target area.
 - **Next nation** goes back to the wheel for another one. The list in the top-right corner
   shows the **top 3 nations by land plus yours** (marked "You"), under e.g. "925 nations ·
   100% of the world". The arrow opens the full list (biggest first, it scrolls) and closes it
@@ -308,8 +272,8 @@ rivers change food, defence, trade and ships. Money is in today's US dollars.
 | People | **Population** | People on its land | Rolled density × the land it got |
 | | **Growth** | % per year | Birth rate (about 0.5%/yr) × the room left on the land; negative when over its food. Stability, history, traits |
 | | **Food** | How many people the land can feed, and how much is used | Plains 45 people/km², highlands 18, mountains 6, snow 3; +50% on rivers, +20% on coasts; grain, rice, fish, cattle |
-| | **Stability** | How solid the state is (0–100) | At the start: the Stability wheel (Collapsing 5 … Rock solid 95), government and traits, as a head start. Once time runs it's **earned by progress** (see below) |
-| | **Popularity** | How the people feel about the ruler (0–100) | The Popularity wheel (Hated 5 … Revered 95), plus traits; it nudges stability, taxes and recruits |
+| | **Stability** | How solid the state is (0–100) | Society, government and traits set the initial value. Once time runs, stability is **earned by progress** (see below) |
+| | **Popularity** | How the people feel about the ruler (0–100) | The Destiny wheel, plus traits; it nudges stability, taxes and recruits |
 | | **Ideology** | What the people believe, in shares | The rolled ideology is the biggest group (35% when collapsing, 75% when rock solid); the rest follow the ideologies near the nation on the chart |
 | | **Development** | How advanced it is (0–100) | Wealth, trade, cohesion, learning (Scholarly, Humanist, golden age; Burns books lowers it) and stability |
 | Land & power | **Land** | km² it got, and what kind | Plains / highlands / mountains / snow, number of pieces, how compact |
