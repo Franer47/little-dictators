@@ -1,11 +1,11 @@
 {
-  "about": "The wheels for a game starting around 1500. Edit freely: slice labels (plus an optional \"short\" one for the wheel itself; the full label shows when it lands), blurbs, weights (higher = more likely; 0 = never), number ranges, name parts. Reload the page to see changes; mistakes show an error saying where. Wheels are spun in the order listed here.",
-  "name": "c. 1500",
+  "about": "The wheels for a game starting in 1444. Edit freely: slice labels (plus an optional \"short\" one for the wheel itself; the full label shows when it lands), blurbs, weights (higher = more likely; 0 = never), number ranges, name parts. Reload the page to see changes; mistakes show an error saying where. Wheels are spun in the order listed here.",
+  "name": "1444–1836",
 
   "notes": {
     "about": "Where the numbers come from. Not shown in the game; for whoever tunes the ranges.",
-    "odds": "Placeholder weights for now: every normal slice is 1. Rare pulls: Government and Ideology each have one dark \"rare\" slice with \"chance\": 0.015 (1.5% of the wheel). Landing on it spins its own wheel of 7 rare results. A nation gets at most \"rareLimit\" rare pulls (1): after one, the other wheel's rare slice is left off. So about 3% of nations get one. Culture and Religion are switched off (\"off\": true) but kept for later.",
-    "land": "Area in km². Hard max 800,000 km² (≈ 2.25 × Germany's 357,600 km²); bigger is never rolled (only a golden Double land can go past it). Weights add up to 100, so they read as percentages; the three biggest tiers (Immense, Colossal, Titanic: 535,000–800,000) are 10% together. The smallest real states c. 1500 (Ragusa, Lucca, the Italian and German city-states) held a few hundred to a few thousand km², so the wheel starts at 2,000.",
+    "odds": "Government and national identity have a 5.5% rare branch each, limited to one per nation. Abilities use six weighted rarity tiers.",
+    "land": "Area in km². Hard max 800,000 km² (≈ 2.25 × Germany's 357,600 km²); bigger is never rolled. Weights add up to 100, so they read as percentages; the three biggest tiers (Immense, Colossal, Titanic: 535,000–800,000) are 10% together. The smallest real states c. 1500 (Ragusa, Lucca, the Italian and German city-states) held a few hundred to a few thousand km², so the wheel starts at 2,000.",
     "density": "People per km² c. 1500, after Colin McEvedy & Richard Jones, Atlas of World Population History (1978), and Angus Maddison's population tables: steppe, taiga and desert well under 1–2; Muscovy ~2–3; Poland-Lithuania ~5; Iberia ~13; England ~19; France ~27; the German lands ~30; Italy ~35; Japan ~40; the Low Countries, Lombardy and the Ganges valley ~40–60. Population = land × density, so a small land can never hold a huge population.",
     "wealth": "Output (GDP) per person c. 1500 from Angus Maddison's estimates, The World Economy: Historical Statistics (2003), in 1990 international dollars: bare subsistence ~400, Africa and the Americas ~415, Eastern Europe ~500, Japan 500, India 550, China 600, Portugal 606, Spain 661, Germany 688, England 714, France 727, the Netherlands 761, Belgium 875, Italy 1,100. Converted to today's money ×2.4 (US consumer prices 1990 → 2024) and rounded. GDP = population × output per person.",
     "check": "Sanity check: a vast (≈500,000 km²), dense (25–40/km²), comfortable-to-prosperous nation comes out at ~13–21M people and ~$25–45B, in line with France c. 1500 (~15M people, Maddison GDP 10.9B 1990$ ≈ $26B today) and Italy (~10.5M, ≈ $28B). A city-state that's empty and destitute is a few thousand people and a few million dollars. Run game.checkNumbers() in the browser console to see the spread."
@@ -22,21 +22,92 @@
   "rareLimit": 1,
 
   "groups": [
-    { "name": "People", "wheels": ["culture", "religion"] },
-    { "name": "Power", "wheels": ["government", "ideology", "stability", "acceptance"] },
-    { "name": "Land & wealth", "wheels": ["land", "density", "wealth", "resource"] },
-    { "name": "Story & bonuses", "wheels": ["history", "bonus", "golden"] }
+    {"name":"People & power","wheels":["government","ideology","culture","religion","stability"]},
+    {"name":"Land & wealth","wheels":["land","density","wealth","economy","resource"]},
+    {"name":"Heritage","wheels":["military","history","bonus","weakness"]},
+    {"name":"Fate","wheels":["ability","acceptance","golden","wonder"]}
   ],
 
   "panel": {
     "about": "Which results the small nation panel on the map shows (by wheel id). The creation record shows them all.",
-    "show": ["government", "ideology", "density", "wealth"]
+    "show": ["government", "economy", "military", "ability"]
   },
 
   "wheels": [
     {
+      "id": "government",
+      "name": "Government",
+      "question": "Who holds power?",
+      "slices": [
+        { "id": "feudal-monarchy", "chart": [0.3, null], "label": "Feudal Monarchy", "short": "Feudal", "weight": 1, "blurb": "A crown on top, a tangle of oaths below." },
+        { "id": "elective-monarchy", "chart": [-0.3, null], "label": "Elected Monarchy", "short": "Elected", "weight": 1, "blurb": "The great lords vote for their king." },
+        { "id": "sultanate", "chart": [0.4, null], "label": "Sultanate", "weight": 1, "blurb": "A sultan, his viziers and a very big palace." },
+        { "id": "khanate", "chart": [0.6, null], "label": "Khanate", "weight": 1, "blurb": "A khan chosen by the clans, a horde behind him." },
+        { "id": "imperial-bureaucracy", "chart": [0.3, null], "label": "Imperial Bureaucracy", "short": "Bureaucracy", "weight": 1, "blurb": "An emperor and an army of exam-passing officials." },
+        { "id": "merchant-republic", "chart": [-0.7, null], "label": "Merchant Republic", "short": "Merchants", "weight": 1, "blurb": "The richest families run the council." },
+        { "id": "noble-republic", "chart": [-0.4, null], "label": "Noble Republic", "short": "Nobles", "weight": 1, "blurb": "Every noble has a vote, and a veto." },
+        { "id": "city-state", "chart": [-0.4, null], "label": "City-State", "weight": 1, "blurb": "One great city rules the land around it." },
+        { "id": "theocracy", "chart": [0.5, null], "label": "Theocracy", "weight": 1, "blurb": "The clergy rule in the name of heaven." },
+        { "id": "military-order", "chart": [0.6, null], "label": "Knightly Order", "short": "Knights", "weight": 1, "blurb": "Warrior monks with a country of their own." },
+        { "id": "tribal-confederation", "chart": [-0.2, null], "label": "Tribal Confederation", "short": "Tribes", "weight": 1, "blurb": "Clans that agreed to stop fighting each other. Mostly." },
+        { "id": "chiefdom", "chart": [0.1, null], "label": "Chiefdom", "weight": 1, "blurb": "A paramount chief and his kin." },
+        { "id": "despotate", "chart": [1, null], "label": "Despot Rule", "short": "Despot", "weight": 1, "blurb": "A lord with a grand title and no one to check him." },
+        { "id": "warlord-rule", "chart": [0.9, null], "label": "Warlord Rule", "short": "Warlord", "weight": 1, "blurb": "Whoever has the most soldiers this year." },
+        { "id": "regency", "chart": [0, null], "label": "Regency", "weight": 1, "blurb": "The king is a child. Someone else is in charge." },
+        {
+          "id": "rare", "label": "Rare pull", "rare": true, "chance": 0.055, "blurb": "Something terrible for the whole world.",
+          "then": {
+            "name": "Rare government", "question": "Something terrible is coming…", "theme": "doom",
+            "slices": [
+              { "id": "eternal-republic", "label": "Eternal Republic", "short": "Eternal", "chart": [0.3, -0.2], "blurb": "A republic whose founding laws and institutions are declared eternal.", "weight": 1 },
+              { "id": "absolute-monarchy", "label": "Absolute Monarchy", "short": "Absolute", "chart": [0.9, null], "blurb": "A monarch holds supreme power, answerable to no one.", "weight": 1 },
+              { "id": "stratocracy", "label": "Stratocracy", "chart": [1, -0.4], "blurb": "The army doesn't serve the state. The army is the state.", "weight": 1 },
+              { "id": "necrocracy", "label": "Necrocracy", "chart": [0.8, -0.8], "blurb": "The ruler is dead, but his decrees still bind everyone.", "weight": 1 },
+              { "id": "syndicalist-federation", "label": "Syndicalist Federation", "short": "Syndicalists", "chart": [-0.8, -0.2], "blurb": "Guilds and organised workers govern through federated councils.", "weight": 1 },
+              { "id": "oligarchic-republic", "label": "Oligarchic Republic", "short": "Oligarchy", "chart": [0.4, -0.2], "blurb": "A small group of rich families controls the state.", "weight": 1 },
+              { "id": "monastic-state", "label": "Monastic State", "short": "Monastic", "chart": [0.4, -0.3], "blurb": "A religious order rules through abbots, priests and monks.", "weight": 1 }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "ideology",
+      "name": "National identity",
+      "question": "What do they believe in?",
+      "slices": [
+        { "id": "traditionalist", "chart": [0.2, null], "label": "Traditionalist", "short": "Tradition", "weight": 1, "blurb": "As our fathers did, so shall we." },
+        { "id": "expansionist", "chart": [0.8, null], "label": "Expansionist", "short": "Expansion", "weight": 1, "blurb": "The border is only a suggestion." },
+        { "id": "mercantile", "chart": [-0.6, null], "label": "Trade-minded", "short": "Trade", "weight": 1, "blurb": "Buy cheap, sell dear, count everything." },
+        { "id": "zealous", "chart": [0.8, null], "label": "Fanatical", "weight": 1, "blurb": "The faith must be spread, by word or by sword." },
+        { "id": "humanist", "chart": [-0.9, null], "label": "Humanist", "weight": 1, "blurb": "Old books, new ideas, and man at the centre." },
+        { "id": "isolationist", "chart": [0.2, null], "label": "Isolationist", "short": "Isolation", "weight": 1, "blurb": "Close the ports and mind our own business." },
+        { "id": "militarist", "chart": [0.9, null], "label": "Militarist", "weight": 1, "blurb": "The army is the pride of the realm." },
+        { "id": "reformist", "chart": [-0.6, null], "label": "Reformist", "weight": 1, "blurb": "The old order is rotten. Time to fix it." },
+        { "id": "chivalric", "chart": [0, null], "label": "Honour-bound", "short": "Honour", "weight": 1, "blurb": "Honour, tournaments and noble deeds." },
+        { "id": "tolerant", "chart": [-1, null], "label": "Tolerant", "weight": 1, "blurb": "All faiths welcome, as long as they pay taxes." },
+        { "id": "seafaring", "chart": [-0.2, null], "label": "Seafaring", "weight": 1, "blurb": "Our future lies across the water." },
+        { "id": "scholarly", "chart": [-0.6, null], "label": "Scholarly", "weight": 1, "blurb": "Libraries, observatories and learned debates." },
+        { "id": "pragmatic", "chart": [0, null], "label": "Pragmatic", "weight": 1, "blurb": "Whatever works this week." },
+        {
+          "id": "rare", "label": "Rare pull", "rare": true, "chance": 0.055, "blurb": "Something terrible for the whole world.",
+          "then": {
+            "name": "Rare ideology", "question": "Something terrible is coming…", "theme": "doom",
+            "slices": [
+              { "id": "eternalism", "label": "Eternalism", "chart": [0.5, null], "blurb": "The state and its founding ideals must exist forever.", "weight": 1 },
+              { "id": "ultranationalism", "label": "Ultranationalism", "short": "Ultranation", "chart": [1, -0.2], "blurb": "The nation comes before every other loyalty.", "weight": 1 },
+              { "id": "satanism", "label": "Satanism", "chart": [1, -0.6], "blurb": "A forbidden faith built on rebellion against the established church.", "weight": 1 },
+              { "id": "syndicalism", "label": "Syndicalism", "chart": [-0.8, null], "blurb": "Workers' guilds together control production and power.", "weight": 1 },
+              { "id": "sacred-nation", "label": "Sacred Nation", "chart": [0.7, null], "blurb": "The nation is a holy community with a divine destiny.", "weight": 1 },
+              { "id": "divine-imperialism", "label": "Divine Imperialism", "short": "Divine Empire", "chart": [1, null], "blurb": "A sacred mandate to expand and unite the lands under heaven.", "weight": 1 },
+              { "id": "apocalypticism", "label": "Apocalypticism", "short": "Apocalypse", "chart": [0.6, -0.8], "blurb": "The end of the world is near, and the realm is getting ready.", "weight": 1 }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "culture",
-      "off": true,
       "name": "Culture",
       "question": "Who are your people?",
       "slices": [
@@ -68,7 +139,6 @@
     },
     {
       "id": "religion",
-      "off": true,
       "name": "Religion",
       "question": "What do they worship?",
       "slices": [
@@ -94,43 +164,6 @@
         { "id": "animist", "label": "Animist", "weight": 1, "blurb": "Spirits live in rivers, trees and ancestors." },
         { "id": "inti", "label": "Inti (Andean)", "short": "Inti", "weight": 1, "blurb": "The Sun is god, and the ruler is his son." },
         { "id": "teotl", "label": "Mesoamerican", "short": "Teotl", "weight": 1, "blurb": "The sun must be fed, or the world will end." }
-      ]
-    },
-    {
-      "id": "government",
-      "name": "Government",
-      "question": "Who holds power?",
-      "slices": [
-        { "id": "feudal-monarchy", "chart": [0.3, null], "label": "Feudal Monarchy", "short": "Feudal", "weight": 1, "blurb": "A crown on top, a tangle of oaths below." },
-        { "id": "elective-monarchy", "chart": [-0.3, null], "label": "Elected Monarchy", "short": "Elected", "weight": 1, "blurb": "The great lords vote for their king." },
-        { "id": "sultanate", "chart": [0.4, null], "label": "Sultanate", "weight": 1, "blurb": "A sultan, his viziers and a very big palace." },
-        { "id": "khanate", "chart": [0.6, null], "label": "Khanate", "weight": 1, "blurb": "A khan chosen by the clans, a horde behind him." },
-        { "id": "imperial-bureaucracy", "chart": [0.3, null], "label": "Imperial Bureaucracy", "short": "Bureaucracy", "weight": 1, "blurb": "An emperor and an army of exam-passing officials." },
-        { "id": "merchant-republic", "chart": [-0.7, null], "label": "Merchant Republic", "short": "Merchants", "weight": 1, "blurb": "The richest families run the council." },
-        { "id": "noble-republic", "chart": [-0.4, null], "label": "Noble Republic", "short": "Nobles", "weight": 1, "blurb": "Every noble has a vote, and a veto." },
-        { "id": "city-state", "chart": [-0.4, null], "label": "City-State", "weight": 1, "blurb": "One great city rules the land around it." },
-        { "id": "theocracy", "chart": [0.5, null], "label": "Theocracy", "weight": 1, "blurb": "The clergy rule in the name of heaven." },
-        { "id": "military-order", "chart": [0.6, null], "label": "Knightly Order", "short": "Knights", "weight": 1, "blurb": "Warrior monks with a country of their own." },
-        { "id": "tribal-confederation", "chart": [-0.2, null], "label": "Tribal Confederation", "short": "Tribes", "weight": 1, "blurb": "Clans that agreed to stop fighting each other. Mostly." },
-        { "id": "chiefdom", "chart": [0.1, null], "label": "Chiefdom", "weight": 1, "blurb": "A paramount chief and his kin." },
-        { "id": "despotate", "chart": [1, null], "label": "Despot Rule", "short": "Despot", "weight": 1, "blurb": "A lord with a grand title and no one to check him." },
-        { "id": "warlord-rule", "chart": [0.9, null], "label": "Warlord Rule", "short": "Warlord", "weight": 1, "blurb": "Whoever has the most soldiers this year." },
-        { "id": "regency", "chart": [0, null], "label": "Regency", "weight": 1, "blurb": "The king is a child. Someone else is in charge." },
-        {
-          "id": "rare", "label": "Rare pull", "rare": true, "chance": 0.015, "blurb": "Something terrible for the whole world.",
-          "then": {
-            "name": "Rare government", "question": "Something terrible is coming…", "theme": "doom",
-            "slices": [
-              { "id": "eternal-republic", "label": "Eternal Republic", "short": "Eternal", "chart": [0.3, -0.2], "blurb": "A republic whose founding laws and institutions are declared eternal.", "weight": 1 },
-              { "id": "absolute-monarchy", "label": "Absolute Monarchy", "short": "Absolute", "chart": [0.9, null], "blurb": "A monarch holds supreme power, answerable to no one.", "weight": 1 },
-              { "id": "stratocracy", "label": "Stratocracy", "chart": [1, -0.4], "blurb": "The army doesn't serve the state. The army is the state.", "weight": 1 },
-              { "id": "necrocracy", "label": "Necrocracy", "chart": [0.8, -0.8], "blurb": "The ruler is dead, but his decrees still bind everyone.", "weight": 1 },
-              { "id": "syndicalist-federation", "label": "Syndicalist Federation", "short": "Syndicalists", "chart": [-0.8, -0.2], "blurb": "Guilds and organised workers govern through federated councils.", "weight": 1 },
-              { "id": "oligarchic-republic", "label": "Oligarchic Republic", "short": "Oligarchy", "chart": [0.4, -0.2], "blurb": "A small group of rich families controls the state.", "weight": 1 },
-              { "id": "monastic-state", "label": "Monastic State", "short": "Monastic", "chart": [0.4, -0.3], "blurb": "A religious order rules through abbots, priests and monks.", "weight": 1 }
-            ]
-          }
-        }
       ]
     },
     {
@@ -190,8 +223,9 @@
         "times": "land",
         "shows": "label",
         "range": "{low}–{high} people/km²",
+        "rangeStyle": "full",
         "value": "{value} people/km²",
-        "style": "compact",
+        "style": "full",
         "total": "~{value} people",
         "totalStyle": "compact",
         "totalDigits": 3,
@@ -213,7 +247,7 @@
     },
     {
       "id": "wealth",
-      "name": "Wealth",
+      "name": "Starting development",
       "resultName": "GDP",
       "question": "How rich are the people?",
       "number": {
@@ -243,8 +277,21 @@
       ]
     },
     {
+      "id": "economy",
+      "name": "Economy",
+      "question": "What brings money into the realm?",
+      "slices": [
+        {"id":"granaries","label":"Grain estates","blurb":"Large farms feed more families. Landowners resist taxation.","weight":1},
+        {"id":"guilds","label":"Craft guilds","blurb":"Skilled trades lift development. Guild officers are expensive.","weight":1},
+        {"id":"caravans","label":"Caravan routes","blurb":"Merchants bring trade and tax revenue. Routes are costly to secure.","weight":1},
+        {"id":"fleets","label":"Shipyards","blurb":"Port cities supply the navy. Inland farming receives less investment.","weight":1},
+        {"id":"mines","label":"Royal mines","blurb":"The crown starts with ample coin, at a cost to its popularity.","weight":1},
+        {"id":"banks","label":"Public banks","blurb":"Cheap credit cuts administration costs and funds new trade.","weight":1}
+      ]
+    },
+    {
       "id": "resource",
-      "name": "Bonus resources",
+      "name": "Natural resources",
       "resultName": "Resources",
       "question": "What does the land give in plenty?",
       "picks": 3,
@@ -274,38 +321,30 @@
       ]
     },
     {
-      "id": "ideology",
-      "name": "Ideology",
-      "question": "What do they believe in?",
+      "id": "military",
+      "name": "Military tradition",
+      "question": "How do your troops fight?",
       "slices": [
-        { "id": "traditionalist", "chart": [0.2, null], "label": "Traditionalist", "short": "Tradition", "weight": 1, "blurb": "As our fathers did, so shall we." },
-        { "id": "expansionist", "chart": [0.8, null], "label": "Expansionist", "short": "Expansion", "weight": 1, "blurb": "The border is only a suggestion." },
-        { "id": "mercantile", "chart": [-0.6, null], "label": "Trade-minded", "short": "Trade", "weight": 1, "blurb": "Buy cheap, sell dear, count everything." },
-        { "id": "zealous", "chart": [0.8, null], "label": "Fanatical", "weight": 1, "blurb": "The faith must be spread, by word or by sword." },
-        { "id": "humanist", "chart": [-0.9, null], "label": "Humanist", "weight": 1, "blurb": "Old books, new ideas, and man at the centre." },
-        { "id": "isolationist", "chart": [0.2, null], "label": "Isolationist", "short": "Isolation", "weight": 1, "blurb": "Close the ports and mind our own business." },
-        { "id": "militarist", "chart": [0.9, null], "label": "Militarist", "weight": 1, "blurb": "The army is the pride of the realm." },
-        { "id": "reformist", "chart": [-0.6, null], "label": "Reformist", "weight": 1, "blurb": "The old order is rotten. Time to fix it." },
-        { "id": "chivalric", "chart": [0, null], "label": "Honour-bound", "short": "Honour", "weight": 1, "blurb": "Honour, tournaments and noble deeds." },
-        { "id": "tolerant", "chart": [-1, null], "label": "Tolerant", "weight": 1, "blurb": "All faiths welcome, as long as they pay taxes." },
-        { "id": "seafaring", "chart": [-0.2, null], "label": "Seafaring", "weight": 1, "blurb": "Our future lies across the water." },
-        { "id": "scholarly", "chart": [-0.6, null], "label": "Scholarly", "weight": 1, "blurb": "Libraries, observatories and learned debates." },
-        { "id": "pragmatic", "chart": [0, null], "label": "Pragmatic", "weight": 1, "blurb": "Whatever works this week." },
-        {
-          "id": "rare", "label": "Rare pull", "rare": true, "chance": 0.015, "blurb": "Something terrible for the whole world.",
-          "then": {
-            "name": "Rare ideology", "question": "Something terrible is coming…", "theme": "doom",
-            "slices": [
-              { "id": "eternalism", "label": "Eternalism", "chart": [0.5, null], "blurb": "The state and its founding ideals must exist forever.", "weight": 1 },
-              { "id": "ultranationalism", "label": "Ultranationalism", "short": "Ultranation", "chart": [1, -0.2], "blurb": "The nation comes before every other loyalty.", "weight": 1 },
-              { "id": "satanism", "label": "Satanism", "chart": [1, -0.6], "blurb": "A forbidden faith built on rebellion against the established church.", "weight": 1 },
-              { "id": "syndicalism", "label": "Syndicalism", "chart": [-0.8, null], "blurb": "Workers' guilds together control production and power.", "weight": 1 },
-              { "id": "sacred-nation", "label": "Sacred Nation", "chart": [0.7, null], "blurb": "The nation is a holy community with a divine destiny.", "weight": 1 },
-              { "id": "divine-imperialism", "label": "Divine Imperialism", "short": "Divine Empire", "chart": [1, null], "blurb": "A sacred mandate to expand and unite the lands under heaven.", "weight": 1 },
-              { "id": "apocalypticism", "label": "Apocalypticism", "short": "Apocalypse", "chart": [0.6, -0.8], "blurb": "The end of the world is near, and the realm is getting ready.", "weight": 1 }
-            ]
-          }
-        }
+        {"id":"pikes","label":"Pike squares","blurb":"Close ranks hold the line. Service takes time away from the fields.","weight":1},
+        {"id":"guard","label":"Household guard","blurb":"A small, highly trained force with expensive equipment.","weight":1},
+        {"id":"riders","label":"Steppe riders","blurb":"Fast mounted troops favour attacks over fortifications.","weight":1},
+        {"id":"watch","label":"Town watch","blurb":"Ordinary people defend their homes for little pay.","weight":1},
+        {"id":"levy","label":"Mass levy","blurb":"Many answer the call. Few have trained together.","weight":1},
+        {"id":"cadets","label":"Officer schools","blurb":"Educated officers strengthen the army and civil service.","weight":1}
+      ]
+    },
+    {
+      "id": "stability",
+      "name": "Society",
+      "question": "What holds society together?",
+      "slices": [
+        {"id":"collapsing","chart":[null,-1],"label":"Warring clans","weight":1,"blurb":"Rebels, bandits and empty treasuries."},
+        {"id":"crumbling","chart":[null,-0.67],"label":"Fractured estates","weight":1,"blurb":"Provinces are drifting away."},
+        {"id":"shaky","chart":[null,-0.33],"label":"Rival houses","weight":1,"blurb":"One bad year from trouble."},
+        {"id":"uneasy","chart":[null,0],"label":"Free communes","weight":1,"blurb":"Quiet, but everyone is watching."},
+        {"id":"steady","chart":[null,0.33],"label":"City councils","weight":1,"blurb":"Taxes come in, laws are kept."},
+        {"id":"solid","chart":[null,0.67],"label":"Chartered towns","weight":1,"blurb":"Strong institutions and loyal lords."},
+        {"id":"rock-solid","chart":[null,1],"label":"United estates","weight":1,"blurb":"Nothing short of an earthquake could shake it."}
       ]
     },
     {
@@ -336,37 +375,9 @@
       ]
     },
     {
-      "id": "stability",
-      "name": "Stability",
-      "question": "How steady is the realm?",
-      "slices": [
-        { "id": "collapsing", "chart": [null, -1], "label": "Collapsing", "weight": 1, "blurb": "Rebels, bandits and empty treasuries." },
-        { "id": "crumbling", "chart": [null, -0.67], "label": "Crumbling", "weight": 1, "blurb": "Provinces are drifting away." },
-        { "id": "shaky", "chart": [null, -0.33], "label": "Shaky", "weight": 1, "blurb": "One bad year from trouble." },
-        { "id": "uneasy", "chart": [null, 0], "label": "Uneasy", "weight": 1, "blurb": "Quiet, but everyone is watching." },
-        { "id": "steady", "chart": [null, 0.33], "label": "Steady", "weight": 1, "blurb": "Taxes come in, laws are kept." },
-        { "id": "solid", "chart": [null, 0.67], "label": "Solid", "weight": 1, "blurb": "Strong institutions and loyal lords." },
-        { "id": "rock-solid", "chart": [null, 1], "label": "Rock solid", "weight": 1, "blurb": "Nothing short of an earthquake could shake it." }
-      ]
-    },
-    {
-      "id": "acceptance",
-      "name": "Popularity",
-      "question": "How popular are the rulers?",
-      "slices": [
-        { "id": "hated", "chart": [0.3, -1], "label": "Hated", "weight": 1, "blurb": "Effigies of the ruler burn in the squares." },
-        { "id": "resented", "chart": [0.2, -0.67], "label": "Resented", "weight": 1, "blurb": "Grumbling in every tavern." },
-        { "id": "tolerated", "chart": [null, -0.33], "label": "Tolerated", "weight": 1, "blurb": "Better than the last lot, probably." },
-        { "id": "accepted", "chart": [null, 0], "label": "Accepted", "weight": 1, "blurb": "It's how things are." },
-        { "id": "respected", "chart": [null, 0.33], "label": "Respected", "weight": 1, "blurb": "The ruler is seen as fair and capable." },
-        { "id": "loved", "chart": [-0.2, 0.67], "label": "Loved", "weight": 1, "blurb": "Crowds cheer whenever the ruler rides by." },
-        { "id": "revered", "chart": [null, 1], "label": "Revered", "weight": 1, "blurb": "The ruler is close to a saint, or a god." }
-      ]
-    },
-    {
       "id": "bonus",
-      "name": "Bonus spin",
-      "resultName": "Bonus",
+      "name": "National talent",
+      "resultName": "Talent",
       "question": "Slices near your spot on the chart are bigger",
       "chartWeights": { "mode": "near", "floor": 0.06, "reach": 0.45 },
       "slices": [
@@ -393,41 +404,86 @@
       ]
     },
     {
+      "id": "weakness",
+      "name": "National weakness",
+      "question": "Which problem needs your attention first?",
+      "slices": [
+        {"id":"soil","label":"Thin soil","blurb":"Poor harvests reduce food capacity by 10%.","weight":1},
+        {"id":"clans","label":"Feuding clans","blurb":"Clan rivalries cost 8 cohesion and 5 starting stability.","weight":1},
+        {"id":"debts","label":"Crown debts","blurb":"Debt service consumes a quarter of your opening reserves.","weight":1},
+        {"id":"bribes","label":"Venal officials","blurb":"Corruption reduces tax collection by 8%.","weight":1},
+        {"id":"desertion","label":"Desertion","blurb":"Fewer people will serve. Recruits fall by 15%.","weight":1},
+        {"id":"books","label":"Closed archives","blurb":"Restricted knowledge reduces development by 7.","weight":1}
+      ]
+    },
+    {
+      "id": "ability",
+      "name": "Unique ability",
+      "question": "What power awakens under the right conditions?",
+      "slices": [
+        {"id":"hearth","label":"Hearth oath","weight":30,"blurb":"Common · A farm unlocks +10% food. Grain estates double the effect.","rarity":"Common"},
+        {"id":"guild","label":"Master masons","weight":28,"blurb":"Uncommon · A workshop cuts administration costs by 12%. Craft guilds double the effect.","rarity":"Uncommon"},
+        {"id":"roads","label":"Hidden roads","weight":22,"blurb":"Rare · In wartime, gain 10 defence. A town watch doubles the effect.","rarity":"Rare"},
+        {"id":"mirror","label":"Mirror school","weight":13,"blurb":"Epic · A school adds 7 army quality. Officer schools double the effect.","rarity":"Epic"},
+        {"id":"phoenix","label":"Phoenix pact","weight":5,"blurb":"Legendary · While in debt, gain 15% tax collection. Public banks double the effect.","rarity":"Legendary"},
+        {"id":"veil","label":"Veil of souls","weight":2,"blurb":"Mythic · At war, spectral troops cut soldier costs by 15%. A mass levy doubles the effect.","rarity":"Mythic"}
+      ]
+    },
+    {
+      "id": "acceptance",
+      "name": "Destiny",
+      "question": "What future do the people see for their rulers?",
+      "slices": [
+        {"id":"hated","chart":[0.3,-1],"label":"The fallen crown","weight":1,"blurb":"Effigies of the ruler burn in the squares."},
+        {"id":"resented","chart":[0.2,-0.67],"label":"A bitter reign","weight":1,"blurb":"Grumbling in every tavern."},
+        {"id":"tolerated","chart":[null,-0.33],"label":"An uncertain heir","weight":1,"blurb":"Better than the last lot, probably."},
+        {"id":"accepted","chart":[null,0],"label":"The turning tide","weight":1,"blurb":"It's how things are."},
+        {"id":"respected","chart":[null,0.33],"label":"A just reign","weight":1,"blurb":"The ruler is seen as fair and capable."},
+        {"id":"loved","chart":[-0.2,0.67],"label":"Age of concord","weight":1,"blurb":"Crowds cheer whenever the ruler rides by."},
+        {"id":"revered","chart":[null,1],"label":"The chosen line","weight":1,"blurb":"The ruler is close to a saint, or a god."}
+      ]
+    },
+    {
       "id": "golden",
       "name": "Golden spin",
       "resultName": "Golden bonus",
-      "question": "Half the wheel doubles something, half fits your corner of the chart",
+      "question": "Which legacy will your people inherit?",
       "theme": "golden",
-      "gate": {
-        "name": "Golden chance",
-        "question": "The closer your dot is to a corner of the chart, the better: {chance}",
-        "yes": "Golden spin!",
-        "no": "No luck",
-        "noResult": "No golden spin",
-        "maxChance": 0.6,
-        "power": 2.5
-      },
-      "chartWeights": { "mode": "quadrant" },
+      "gate": {"name":"Golden chance","question":"The closer your dot is to a corner of the chart, the better: {chance}","yes":"Golden spin!","no":"No luck","noResult":"No golden spin","maxChance":0.6,"power":1.6},
+      "chartWeights": {"mode":"quadrant"},
       "slices": [
-        { "id": "double-land", "label": "Double land", "golden": true, "weight": 1.333, "effect": { "multiply": { "land": 2 } }, "blurb": "Twice the land, and twice the people and wealth that live on it." },
-        { "id": "double-people", "label": "Double people", "golden": true, "weight": 1.333, "effect": { "multiply": { "density": 2 } }, "blurb": "Twice as many people on the same land." },
-        { "id": "double-wealth", "label": "Double wealth", "golden": true, "weight": 1.333, "effect": { "multiply": { "wealth": 2 } }, "blurb": "Everyone is twice as rich." },
-        { "id": "wants-to-be-rich", "label": "Wants to become rich", "short": "Get rich", "golden": true, "at": [-1, 1], "blurb": "Money first, money second, money third.", "weight": 1 },
-        { "id": "world-police", "label": "A world police officer", "short": "World police", "golden": true, "at": [-1, 1], "blurb": "Keeps the peace everywhere, whether asked or not.", "weight": 1 },
-        { "id": "beacon-of-freedom", "label": "Beacon of freedom", "short": "Beacon", "golden": true, "at": [-1, 1], "blurb": "Refugees and dreamers sail here from everywhere.", "weight": 1 },
-        { "id": "friend-to-all", "label": "Friend to all", "short": "Friends", "golden": true, "at": [-1, 1], "blurb": "Allies on every border.", "weight": 1 },
-        { "id": "ruthless", "label": "Ruthless to others", "short": "Ruthless", "golden": true, "at": [1, 1], "blurb": "Mercy is for the weak.", "weight": 1 },
-        { "id": "insane-conquest", "label": "Has insane conquering ambitions", "short": "Conquer all", "golden": true, "at": [1, 1], "blurb": "Today the neighbours, tomorrow the world.", "weight": 1 },
-        { "id": "buys-enemies", "label": "Buys its enemies", "short": "Buys enemies", "golden": true, "at": [1, 1], "blurb": "Why fight a war when you can buy the general?", "weight": 1 },
-        { "id": "iron-discipline", "label": "Iron discipline", "short": "Discipline", "golden": true, "at": [1, 1], "blurb": "Everything on time, everyone in line.", "weight": 1 },
-        { "id": "never-gives-up", "label": "Never gives up", "short": "Stubborn", "golden": true, "at": [-1, -1], "blurb": "Knock them down, they get back up.", "weight": 1 },
-        { "id": "rebuilds-from-ashes", "label": "Rebuilds from the ashes", "short": "Rebuilds", "golden": true, "at": [-1, -1], "blurb": "Every disaster makes them stronger.", "weight": 1 },
-        { "id": "help-from-abroad", "label": "Help from abroad", "short": "Help arrives", "golden": true, "at": [-1, -1], "blurb": "Friends far away send grain, gold and ships.", "weight": 1 },
-        { "id": "shelter-for-hunted", "label": "Shelter for the hunted", "short": "Shelter", "golden": true, "at": [-1, -1], "blurb": "Anyone fleeing a tyrant finds a home here.", "weight": 1 },
-        { "id": "nothing-to-lose", "label": "Nothing left to lose", "short": "Nothing to lose", "golden": true, "at": [1, -1], "blurb": "The most dangerous kind of nation.", "weight": 1 },
-        { "id": "raids-everyone", "label": "Raids everyone", "short": "Raiders", "golden": true, "at": [1, -1], "blurb": "If it's not nailed down, it's theirs.", "weight": 1 },
-        { "id": "fanatical-army", "label": "A fanatical army", "short": "Fanatics", "golden": true, "at": [1, -1], "blurb": "Soldiers who would march into the sea if told to.", "weight": 1 },
-        { "id": "wants-world-to-suffer", "label": "Wants the world to suffer", "short": "Make them suffer", "golden": true, "at": [1, -1], "blurb": "If they're miserable, everyone should be.", "weight": 1 }
+        {"id":"surveyors","label":"Royal surveyors","golden":true,"weight":1.333,"blurb":"Well-mapped estates yield 12% more food."},
+        {"id":"sanctuary","label":"Sanctuary","golden":true,"weight":1.333,"blurb":"Refugees increase growth potential and popularity."},
+        {"id":"mint","label":"Grand mint","golden":true,"weight":1.333,"blurb":"The crown collects 10% more tax with lower overhead."},
+        {"id":"wants-to-be-rich","label":"Wants to become rich","short":"Get rich","golden":true,"at":[-1,1],"blurb":"Money first, money second, money third.","weight":1},
+        {"id":"world-police","label":"A world police officer","short":"World police","golden":true,"at":[-1,1],"blurb":"Keeps the peace everywhere, whether asked or not.","weight":1},
+        {"id":"beacon-of-freedom","label":"Beacon of freedom","short":"Beacon","golden":true,"at":[-1,1],"blurb":"Refugees and dreamers sail here from everywhere.","weight":1},
+        {"id":"friend-to-all","label":"Friend to all","short":"Friends","golden":true,"at":[-1,1],"blurb":"Allies on every border.","weight":1},
+        {"id":"ruthless","label":"Ruthless to others","short":"Ruthless","golden":true,"at":[1,1],"blurb":"Mercy is for the weak.","weight":1},
+        {"id":"insane-conquest","label":"Has insane conquering ambitions","short":"Conquer all","golden":true,"at":[1,1],"blurb":"Today the neighbours, tomorrow the world.","weight":1},
+        {"id":"buys-enemies","label":"Buys its enemies","short":"Buys enemies","golden":true,"at":[1,1],"blurb":"Why fight a war when you can buy the general?","weight":1},
+        {"id":"iron-discipline","label":"Iron discipline","short":"Discipline","golden":true,"at":[1,1],"blurb":"Everything on time, everyone in line.","weight":1},
+        {"id":"never-gives-up","label":"Never gives up","short":"Stubborn","golden":true,"at":[-1,-1],"blurb":"Knock them down, they get back up.","weight":1},
+        {"id":"rebuilds-from-ashes","label":"Rebuilds from the ashes","short":"Rebuilds","golden":true,"at":[-1,-1],"blurb":"Every disaster makes them stronger.","weight":1},
+        {"id":"help-from-abroad","label":"Help from abroad","short":"Help arrives","golden":true,"at":[-1,-1],"blurb":"Friends far away send grain, gold and ships.","weight":1},
+        {"id":"shelter-for-hunted","label":"Shelter for the hunted","short":"Shelter","golden":true,"at":[-1,-1],"blurb":"Anyone fleeing a tyrant finds a home here.","weight":1},
+        {"id":"nothing-to-lose","label":"Nothing left to lose","short":"Nothing to lose","golden":true,"at":[1,-1],"blurb":"The most dangerous kind of nation.","weight":1},
+        {"id":"raids-everyone","label":"Raids everyone","short":"Raiders","golden":true,"at":[1,-1],"blurb":"If it's not nailed down, it's theirs.","weight":1},
+        {"id":"fanatical-army","label":"A fanatical army","short":"Fanatics","golden":true,"at":[1,-1],"blurb":"Soldiers who would march into the sea if told to.","weight":1},
+        {"id":"wants-world-to-suffer","label":"Wants the world to suffer","short":"Make them suffer","golden":true,"at":[1,-1],"blurb":"If they're miserable, everyone should be.","weight":1}
+      ]
+    },
+    {
+      "id": "wonder",
+      "name": "National wonder",
+      "question": "Which impossible idea will shape your country?",
+      "slices": [
+        {"id":"factory","label":"Mega Factory","weight":1,"blurb":"Double tool output from iron, triple with an iron mine. Needs 20% more grain."},
+        {"id":"volcano","label":"Bread Volcano","weight":1,"blurb":"+60% grain, +100% with a farm. Eruptions lower the stability target by 10."},
+        {"id":"library","label":"Infinite Library","short":"Library","weight":1,"blurb":"+60% learning speed, +100% with a school. Administration costs 25% more."},
+        {"id":"wall","label":"Walking Wall","weight":1,"blurb":"+25 defence, +40 with a fort. Soldiers cost 20% more."},
+        {"id":"sky","label":"Sky Harbour","weight":1,"blurb":"+25 trade, +40 with a market. Administration costs 20% more."},
+        {"id":"clock","label":"Clockwork Nation","short":"Clockwork","weight":1,"blurb":"Build time falls by a third, half with a workshop. Needs 50% more tools."}
       ]
     }
   ],

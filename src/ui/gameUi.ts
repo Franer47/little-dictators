@@ -5,14 +5,27 @@
 // on your pushes. The placement screen (src/ui/placement.ts) is the host.
 
 import "./gamePanels.css";
+import "./activity.css";
+import "./fieldNotes.css";
+import { Activity } from "./activity.ts";
+import { buildingArt } from "../render/buildingArt.ts";
+import { ProvincePlan } from "../sim/provinces.ts";
+import { ProvinceLayer } from "../render/provinceLayer.ts";
+import { provincePanel } from "./provincePanel.ts";
 import type { PlacementPreview } from "../render/mapRenderer.ts";
 import type { BrushId, BuildingSpec } from "../sim/simData.ts";
-import { money, type Decision, type GameEvent, type TickResult, type War, type World } from "../sim/world.ts";
+import { money, siteBenefit, type Decision, type GameEvent, type TickResult, type War, type World } from "../sim/world.ts";
 import { describeTerms, peaceTerms } from "../sim/war.ts";
 import { badge, icon, scoreColor } from "./icons.ts";
 import { escapeHtml } from "./uiBits.ts";
 import { loadPref, savePref } from "./prefs.ts";
 import { setMonthProgress } from "./nationBar.ts";
+import { councilHtml } from "./council.ts";
+import { reformIds, vote, type ReformId } from "../sim/reforms.ts";
+import { discoveriesHtml } from "./discoveries.ts";
+import { mineYield, setPolicy } from "../sim/markets.ts";
+import { openSettings } from "./settings.ts";
+import { heraldry } from "./heraldry.ts";
 
 export interface GameHost {
   world(): World;
@@ -25,6 +38,7 @@ export interface GameHost {
   showNation(id: number): void;
   openArmy(id: number): void;
   focusNation(id: number): void;
+  focusAt(at: number): void;
   pixelUnder(sx: number, sy: number): [number, number] | null;
   ownerAt(x: number, y: number): number;
   colorOf(id: number): string;
@@ -36,11 +50,11 @@ export interface GameHost {
   requestRender(): void;
 }
 
-type Panel = "build" | "wars" | "brush" | null;
+type Panel = "build" | "wars" | "brush" | "council" | null;
 type Brush = BrushId | "erase";
 
 const BRUSHES: { id: Brush; name: string; color: string; about: string }[] = [
-  { id: "warGoal", name: "War goal", color: "#dc2828", about: "Paint other nations' land you want. Your nation goes after it: more likely to war with its owner, and it asks for this land first in a peace." },
+  { id: "warGoal", name: "War goal", color: "#dc2828", about: "Mark enemy land to steer the next advance. A goal can also make war with its owner more likely." },
   { id: "defend", name: "Defend", color: "#3c82f0", about: "Paint your own land to guard. Your armies at home stand there and forts are built there first." },
   { id: "develop", name: "Develop", color: "#46be5a", about: "Paint your own land to grow. New buildings go there first, and your nation builds farms, markets, workshops and schools more." },
   { id: "erase", name: "Erase", color: "#9a8f78", about: "Removes paint and gives back half of what it cost." },
@@ -53,10 +67,30 @@ export class GameUi {
   private acc = 0;
   private lastFrame = performance.now();
   private panel: Panel = null;
+  private councilLaw: ReformId | null = null;
   private brush: Brush | null = null;
+  private lastStroke?: { x: number; y: number; size: number; count: number; delta: number };
   private brushSize = 1;
-  private message: Decision | null = null;
-  private eventFilter: "near" | "all" = "near";
+  private province: ProvincePlan | null = null;
+  private redrawing = false;
+  private radius = 1;
+  readonly provinceLayer = new ProvinceLayer(() => this.province);
+  private discoveriesOpen = false;
+  private eventFilter: "mine" | "near" | "all" = "near";
+  private activity = new Activity(target => {
+    if (this.province) return this.toast("Apply or cancel your province edits first.");
+    if (typeof target === "object") return this.host.focusAt(target.at);
+    if (target === "army") {
+      this.setPanel(null);
+      return this.host.openArmy(this.host.world().mineId);
+    }
+    this.setPanel(target === "council" ? "council" : "build");
+    if (target === "discoveries") {
+      this.discoveriesOpen = true;
+      this.renderPanel();
+    }
+  });
+  toolHint = "";
   private pickingNation = false;
   /** Big news about your nation waiting to be shown (one letter at a time; the game pauses). */
   private letters: GameEvent[] = [];
@@ -79,6 +113,7 @@ export class GameUi {
     this.ctxMenu.id = "ctx-menu";
     this.ctxMenu.hidden = true;
     this.toastEl.id = "game-toast";
+    this.toastEl.setAttribute("role", "status");
     this.toastEl.hidden = true;
     this.dialog.id = "game-dialog";
     this.dialog.hidden = true;
@@ -88,7 +123,8 @@ export class GameUi {
       el.addEventListener("wheel", (e) => e.stopPropagation());
     }
     this.menu.innerHTML = `
-      <button type="button" data-open="build" title="Buildings: push your nation to build">${badge("columns", "#e6c25a")}<span>Build</span></button>
+      <button type="button" data-open="council" title="Set taxes and work priorities, inspect trade">${badge("scales", "#83d3b2")}<span>Council</span></button>
+      <button type="button" data-open="build" title="Buildings and discoveries">${badge("columns", "#e6c25a")}<span>Build</span></button>
       <button type="button" data-open="army" title="Your armies">${badge("swords", "#e0604f")}<span>Army</span></button>
       <button type="button" data-open="wars" title="Wars, allies and neighbours">${badge("flag", "#b494ec")}<span>Wars</span></button>
       <button type="button" data-open="brush" title="Paint the map with influence">${badge("trend", "#62b0e6")}<span>Brushes</span></button>
@@ -106,9 +142,11 @@ export class GameUi {
     this.feed.addEventListener("click", (e) => {
       const el = (e.target as HTMLElement).closest<HTMLElement>("[data-nation], [data-filter]");
       if (el?.dataset.filter) {
-        this.eventFilter = el.dataset.filter as "near" | "all";
+        this.eventFilter = el.dataset.filter as "mine" | "near" | "all";
+        this.feed.scrollTop = 0;
         this.renderFeed();
-      } else if (el?.dataset.nation) this.host.focusNation(Number(el.dataset.nation));
+      } else if (el?.dataset.at !== undefined) this.host.focusAt(Number(el.dataset.at));
+      else if (el?.dataset.nation) this.host.focusNation(Number(el.dataset.nation));
     });
     this.ctxMenu.addEventListener("click", (e) => this.onMenuClick(e));
     this.dialog.addEventListener("click", (e) => this.onDialogClick(e));
@@ -125,8 +163,11 @@ export class GameUi {
       window.setTimeout(() => this.showHowTo(), 400);
     }
     this.menu.hidden = !on;
+    this.activity.setVisible(on && !this.province && !this.brush);
+    if (on) this.activity.update(this.host.world());
     this.feed.hidden = !on;
     if (!on) {
+      if (this.province) this.setPanel(null);
       this.box.hidden = true;
       this.ctxMenu.hidden = true;
     } else if (this.panel) this.box.hidden = false;
@@ -139,6 +180,7 @@ export class GameUi {
   }
 
   setSpeed(i: number): void {
+    if (this.province && i) return this.toast("Apply or cancel your province edits before starting the clock.");
     this.speed = Math.max(0, Math.min(this.speeds.length, i));
     if (this.speed) this.lastSpeed = this.speed;
     this.acc = 0;
@@ -152,7 +194,7 @@ export class GameUi {
   private frame = (now: number): void => {
     const dt = Math.min(250, now - this.lastFrame);
     this.lastFrame = now;
-    if (this.speed && this.host.canRun()) {
+    if (this.speed && this.dialog.hidden && this.host.canRun() && !document.querySelector("dialog[open]")) {
       const w = this.host.world();
       this.acc += dt * this.speeds[this.speed - 1];
       // At most one month per frame, so even the fastest speed stays smooth.
@@ -169,7 +211,14 @@ export class GameUi {
   };
 
   private onKey(e: KeyboardEvent): void {
-    if ((e.target as HTMLElement | null)?.closest?.("input, textarea") || this.menu.hidden) return;
+    if (!this.dialog.hidden || document.querySelector("dialog[open]") || e.defaultPrevented) return;
+    if (this.province && e.target instanceof HTMLInputElement && this.box.contains(e.target)) {
+      if (e.isComposing) return;
+      if (e.key === "Enter") this.editProvince("rename");
+      else if (e.key === "Escape") this.editProvince("cancel");
+      return;
+    }
+    if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select") || this.menu.hidden) return;
     if (e.code === "Space") {
       e.preventDefault();
       this.togglePause();
@@ -177,8 +226,18 @@ export class GameUi {
       const n = Number(e.code.slice(5));
       if (n <= this.speeds.length) this.setSpeed(n);
     } else if (e.code === "Escape") {
-      if (this.brush) this.pickBrush(null);
-      this.ctxMenu.hidden = true;
+      if (this.province) return this.editProvince("cancel");
+      if (this.brush) return this.pickBrush(null);
+      if (!this.ctxMenu.hidden) { this.ctxMenu.hidden = true; return; }
+      if (this.panel) return this.setPanel(null);
+      if (document.querySelector("#army-panel:not([hidden])")) return this.host.openArmy(0);
+      if (document.querySelector("#nation-panel.open")) return;
+      if (document.querySelector("#nation-list.open")) {
+        document.querySelector<HTMLButtonElement>(".nl-toggle")?.click();
+        return;
+      }
+      e.preventDefault();
+      openSettings();
     }
   }
 
@@ -186,7 +245,16 @@ export class GameUi {
     if (r.events.length) this.renderFeed();
     this.updateBadges();
     // Big news about your nation comes as a letter, and the game waits for you.
-    const mine = this.host.world().mineId;
+    const w = this.host.world();
+    const mine = w.mineId;
+    // Show this only when the calendar crosses the boundary. Loading January
+    // of the end year or continuing in sandbox mode does not trigger it again.
+    if (r.newYear && w.year === w.sim.clock.endYear) {
+      this.setSpeed(0);
+      this.host.save();
+      this.showCampaignSummary(r.playerFell);
+      return;
+    }
     const big = r.events.filter(
       (e) => e.nations.includes(mine) && (e.kind === "war" || e.kind === "peace" || e.kind === "threat" || e.kind === "coalition" || e.kind === "revolt" || (e.kind === "diplomacy" && e.text.includes("no longer"))),
     );
@@ -197,8 +265,7 @@ export class GameUi {
       if (this.dialog.hidden) this.showLetter();
     }
     if (this.panel && r.newYear) this.renderPanel();
-    else if (this.panel === "wars" || this.panel === "build") this.renderPanel();
-    const w = this.host.world();
+    else if (this.panel === "wars" || this.panel === "build" || this.panel === "council") this.renderPanel();
     if (r.newYear && (w.year - w.sim.clock.startYear) % w.sim.save.everyYears === 0) this.host.save();
     if (r.playerFell) {
       this.setSpeed(0);
@@ -209,11 +276,14 @@ export class GameUi {
   // ---------------------------------------------------------------- panels
 
   setPanel(p: Panel): void {
+    if (this.province && p !== "brush") this.endProvinceEdit();
     this.panel = p;
+    this.box.scrollTop = 0;
+    this.councilLaw = null;
+    this.discoveriesOpen = false;
     if (p) this.host.openArmy(0);
     if (p !== "brush") this.pickBrush(null);
     for (const b of this.menu.querySelectorAll<HTMLElement>("[data-open]")) b.classList.toggle("on", b.dataset.open === p);
-    this.message = null;
     this.renderPanel();
   }
 
@@ -230,7 +300,10 @@ export class GameUi {
     const btn = this.menu.querySelector<HTMLElement>('[data-open="wars"]');
     if (!btn) return;
     let badgeEl = btn.querySelector<HTMLElement>(".gp-count");
-    if (!n) return badgeEl?.remove();
+    if (!n) {
+      btn.title = "Wars, allies and neighbours";
+      return badgeEl?.remove();
+    }
     if (!badgeEl) {
       badgeEl = document.createElement("b");
       badgeEl.className = "gp-count";
@@ -247,12 +320,15 @@ export class GameUi {
       return;
     }
     this.box.hidden = false;
-    const msg = this.message ? `<p class="gp-message ${this.message.ok ? "ok" : "no"}">${escapeHtml(this.message.reason)}</p>` : "";
     const header = (title: string, kicker: string): string =>
       `<header><div><span class="gp-kicker">${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2></div><button type="button" class="gp-close" data-act="close" title="Close (Esc)">×</button></header>`;
     const influence = `<div class="gp-influence" title="Influence: what you spend to push your nation. You earn more each month when it's stable and likes its ruler.">${icon("star")} <b>${Math.floor(w.influence)}</b> influence</div>`;
-    if (this.panel === "build") this.box.innerHTML = header("Build", "Push your nation") + influence + msg + this.buildHtml(w);
-    else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
+    if (this.panel === "build") {
+      this.box.innerHTML = header(this.discoveriesOpen ? "Discoveries" : "Construction", "National works") +
+        discoveriesHtml(w, this.discoveriesOpen) + (this.discoveriesOpen ? "" : influence + this.buildHtml(w));
+    } else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + councilHtml(w, this.councilLaw);
+    else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + this.warsHtml(w);
+    else if (this.province) this.box.innerHTML = header("Provinces", "Administration") + provincePanel(w, this.province, this.redrawing, this.radius);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
 
@@ -263,37 +339,64 @@ export class GameUi {
     const cost = w.sim.influence.costs.build;
     const rows = w.sim.buildings
       .map((b: BuildingSpec) => {
-        const level = l.buildings[b.id] ?? 0;
+        const count = l.buildings[b.id] ?? 0;
         const going = l.building.filter((x) => x.id === b.id);
         const queued = (l.buildQueue ?? []).filter((x) => x === b.id).length;
         const block = w.buildBlock(id, b, queued);
-        const never = block === "max" || block === "coast";
-        const why = never ? (queued ? `${b.name} reaches the top level (${b.maxLevel}) with the ones in the queue.` : w.whyCantBuild(id, b)) : block ? `${w.whyCantBuild(id, b)} Ordering it puts it in the queue.` : "";
-        const dots = Array.from({ length: b.maxLevel }, (_, k) => `<i class="${k < level ? "on" : k < level + going.length + queued ? "going" : ""}"></i>`).join("");
-        const effects = Object.entries(b.effectText)
-          .map(([f, v]) => `${v} ${w.opts.stats.factors[f as keyof typeof w.opts.stats.factors]?.name.toLowerCase() ?? f}`)
-          .join(", ");
-        const status = [going.length ? `Building… ${going[0].monthsLeft} months left` : "", queued ? `${queued} in the queue` : ""].filter(Boolean).join(" · ");
-        return `<div class="gp-building${never ? " blocked" : ""}">
-          ${badge(b.icon, "#e6c25a")}
-          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-dots">${dots}</span></div>
-            <div class="gp-b-eff">${escapeHtml(effects)} per level</div>
-            <div class="gp-b-cost">${money(w.buildCost(id, b))} · ${b.months} months ${status ? `<span class="gp-going">${status}</span>` : ""}</div></div>
-          <button type="button" class="gp-btn" data-build="${b.id}" title="${escapeHtml(why || `Push your nation to build it (costs ${cost} influence)`)}">${block && !never ? "Queue" : "Build"} <small>✦${cost}</small></button>
+        const unavailable = block === "coast";
+        const why = w.whyCantBuild(id, b, queued);
+        const committed = count + going.length + queued;
+        const gain = siteBenefit(committed + 1) - siteBenefit(committed);
+        const signed = (amount: number): string => {
+          const value = amount * gain;
+          return (value < 0 ? "−" : "+") + Number(Math.abs(value).toPrecision(2));
+        };
+        const effects = Object.entries(b.effects).map(([f, mod]) => {
+          const label = w.opts.stats.factors[f as keyof typeof w.opts.stats.factors].name.toLowerCase();
+          const value = mod.kind === "mult" ? `×${Number((1 + (mod.amount - 1) * gain).toPrecision(3))}`
+            : mod.kind === "pct" ? signed(mod.amount * 100) + "%" : signed(mod.amount);
+          return `${value} ${label}`;
+        });
+        if (b.output) effects.unshift(`${signed(b.output * 100)}% base GDP`);
+        if (b.id === "mine") {
+          const extra = (mineYield(committed + 1) / mineYield(committed) - 1) * 100;
+          effects.unshift(`+${Number(extra.toPrecision(2))}% iron per miner`);
+        }
+        const status = queued ? `${queued} queued` : "";
+        const queue = block || l.buildQueue?.length;
+        const hint = why || (queue ? "Earlier orders go first." : b.about);
+        return `<div class="gp-building${unavailable ? " blocked" : ""}">
+          <div class="site-art" aria-hidden="true">${buildingArt(b.id)}</div>
+          <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-site-count">×${count}</span></div>
+            <div class="gp-b-eff">Next · ${escapeHtml(effects.join(", "))}</div>
+            <div class="gp-b-cost">${money(w.buildCost(id, b, queued))} · ${w.buildMonths(id, b)} months</div>
+            ${status ? `<div class="gp-going">${status}</div>` : ""}</div>
+          <button type="button" class="gp-btn" data-build="${b.id}" title="${escapeHtml(hint)}" ${unavailable ? "disabled" : ""}>${unavailable ? "No coast" : `${queue ? "Queue" : "Build"} <small>✦${cost}</small>`}</button>
+          ${going.map(project => {
+            const pct = project.monthsTotal && Math.max(0, Math.round(100 * (1 - project.monthsLeft / project.monthsTotal)));
+            const source = project.commissionedBy === undefined ? "In progress" : project.commissionedBy === id ? "Your order" : project.commissionedBy === 0 ? "Local project" : "Inherited project";
+            return `<button type="button" class="site-project" data-site="${project.at}" title="Locate ${escapeHtml(b.name)} on the map">
+              <span>${source} · ${project.monthsLeft} mo left</span><b>Locate ↗</b>
+              ${pct === undefined ? "" : `<i><i style="width:${pct}%"></i></i>`}</button>`;
+          }).join("")}
         </div>`;
       })
       .join("");
     const waiting = l.buildQueue ?? [];
     const queue = waiting.length
-      ? `<div class="gp-queue"><span>Queue: ${waiting.map((x, i) => `${i + 1}. ${escapeHtml(w.buildingSpec(x)?.name ?? x)}`).join(", ")}. They start by themselves when there's money and a free builder.</span><button type="button" class="gp-btn" data-clearbuild="1" title="Cancel the waiting buildings (the influence comes back)">Clear</button></div>`
+      ? `<div class="gp-queue"><span>Queue: ${waiting.map((x, i) => `${i + 1}. ${escapeHtml(w.buildingSpec(x)?.name ?? x)}`).join(", ")}. Projects start when funding and crews are available.</span><button type="button" class="gp-btn" data-clearbuild="1" title="Cancel the waiting buildings (the influence comes back)">Clear</button></div>`
       : "";
-    return `<p class="gp-hint">Treasury ${escapeHtml(s.stats.treasury.text)} · income ${escapeHtml(s.stats.income.text)}. Two things can be built at once; order more and they wait in the queue. Your nation also builds what it thinks it needs, once a year.</p>${queue}${rows}`;
+    return `<div class="gp-works">
+      <span>Sites <b>${l.sites.length}</b></span><span>Crews busy <b>${l.building.length}/${w.buildSlots(id)}</b></span>
+      <span>Treasury <b>${escapeHtml(s.stats.treasury.text)}</b></span>
+    </div>
+    <p class="gp-hint">Crews choose the site. Mark land with Develop to guide them, or Defend for forts. Each site after the fifth adds a smaller bonus.</p>${queue}${rows}`;
   }
 
   private warsHtml(w: World): string {
     const id = w.mineId;
     const costs = w.sim.influence.costs;
-    const name = (n: number): string => `<button type="button" class="gp-link" data-nation="${n}"><i style="background:${escapeHtml(this.host.colorOf(n))}"></i>${escapeHtml(w.name(n))}</button>`;
+    const name = (n: number): string => `<button type="button" class="gp-link" data-nation="${n}"><svg class="realm-flag" viewBox="0 0 22 13" aria-hidden="true">${heraldry(w.nations[n - 1].nation, this.host.colorOf(n))}</svg>${escapeHtml(w.name(n))}</button>`;
     const wars = w.warsOf(id).map((war: War) => {
       const attacking = war.attackers.includes(id);
       const ours = attacking ? war.score : -war.score;
@@ -359,7 +462,7 @@ export class GameUi {
       .map((r, k) => `<button type="button" class="gp-size${k === this.brushSize ? " on" : ""}" data-size="${k}">${["S", "M", "L", "XL"][k] ?? r}</button>`)
       .join("");
     const active = BRUSHES.find((b) => b.id === this.brush);
-    return `<div class="gp-brushes">${buttons}</div>
+    return `<button type="button" class="gp-btn primary" data-province="open">Edit provinces</button><div class="gp-brushes">${buttons}</div>
       <div class="gp-sizes"><span>Size</span>${sizes}</div>
       <p class="gp-hint">${active ? `${escapeHtml(active.about)} Drag on the map with the left mouse button; the right button still moves the map. Esc puts the brush down.` : "Pick a brush, then paint on the map."}</p>
       <p class="gp-hint">Painted: ${w.paintedOn(w.mineId, 2)} defend and ${w.paintedOn(w.mineId, 3)} develop pixels on your land.</p>`;
@@ -371,7 +474,27 @@ export class GameUi {
     const w = this.host.world();
     const d = el.dataset;
     let decision: Decision | null = null;
+    if (d.site !== undefined) return this.host.focusAt(Number(d.site));
+    if (d.province) return this.editProvince(d.province);
     if (d.act === "close") return this.setPanel(null);
+    if (d.works) {
+      this.discoveriesOpen = d.works === "discoveries";
+      this.box.scrollTop = 0;
+      return this.renderPanel();
+    }
+    if (d.council || d.law) {
+      this.councilLaw = d.council === "economy" ? null : reformIds.find((k) => k === d.law) ?? this.councilLaw ?? "schools";
+      this.box.scrollTop = 0;
+      return this.renderPanel();
+    }
+    if (d.vote && d.vote === this.councilLaw) decision = vote(w, this.councilLaw);
+    if (d.policy && d.choice) {
+      if (el.getAttribute("aria-pressed") === "true") return;
+      setPolicy(w, d.policy, d.choice);
+      this.toast(`${d.policy === "tax" ? "Taxes" : "Work priority"} · ${el.textContent?.trim()}. ${el.title}`, true);
+      this.host.afterPush();
+      return;
+    }
     if (d.build) decision = w.pushBuild(d.build);
     else if (d.clearbuild) decision = w.clearBuildQueue();
     else if (d.peace) decision = w.pushPeace(Number(d.peace));
@@ -385,7 +508,7 @@ export class GameUi {
       return this.renderPanel();
     }
     if (decision) {
-      this.message = decision;
+      this.toast(decision.reason, decision.ok);
       this.host.afterPush();
       this.renderFeed();
       this.renderPanel();
@@ -394,11 +517,77 @@ export class GameUi {
 
   // ---------------------------------------------------------------- brushes
 
+  private endProvinceEdit(): void {
+    this.province = null;
+    this.redrawing = false;
+    this.host.setPaintHandler(null);
+    this.host.setCursor(null);
+    this.toolHint = "";
+    this.activity.setVisible(!this.menu.hidden);
+    this.host.requestRender();
+  }
+
+  private editProvince(action: string): void {
+    const w = this.host.world();
+    const live = w.live[w.mineId - 1];
+    if (action === "open") {
+      const holding = w.opts.territory.holding(w.mineId);
+      if (!live?.alive || !holding?.pixels.length || !this.host.canRun()) return;
+      this.pickBrush(null);
+      this.setSpeed(0);
+      this.host.focusNation(w.mineId);
+      this.province = new ProvincePlan(w.opts.map, holding, live.provinces);
+      this.activity.setVisible(false);
+      this.host.setPaintHandler((sx, sy) => {
+        const plan = this.province;
+        const p = this.host.pixelUnder(sx, sy);
+        if (!p || !plan) return true;
+        const i = plan.membership.get(p[1] * plan.map.width + p[0]);
+        if (i === undefined) return true;
+        if (this.redrawing) {
+          if (!plan.paint(...p, this.radius)) return true;
+          this.provinceLayer.invalidate();
+        } else {
+          if (i === plan.selected) return true;
+          plan.selected = i;
+        }
+        this.host.requestRender();
+        this.renderPanel();
+        return true;
+      });
+    } else if (this.province) {
+      const plan = this.province;
+      if (action === "apply" || action === "cancel") {
+        if (action === "apply") {
+          live.provinces = plan.parts;
+          this.host.save();
+          this.toast(`Boundaries applied · ${plan.parts.length} provinces`, true);
+        }
+        this.endProvinceEdit();
+      } else if (action === "rename") {
+        if (!plan.rename(this.box.querySelector("input")!.value)) return this.toast("Enter a unique name for this province.");
+      } else if (action === "split") plan.split();
+      else if (action === "merge") plan.merge(Number(this.box.querySelector("select")!.value));
+      else if (action === "paint") this.redrawing = !this.redrawing;
+      else if (action.startsWith("radius-")) this.radius = Number(action.slice(7));
+      else if (action.startsWith("pick-")) plan.selected = Number(action.slice(5));
+      if (plan.parts.length < 2) this.redrawing = false;
+      this.host.setCursor(null);
+    }
+    this.provinceLayer.invalidate();
+    this.host.requestRender();
+    this.renderPanel();
+  }
+
   private pickBrush(b: Brush | null): void {
     this.brush = b;
+    this.lastStroke = undefined;
+    this.toolHint = "";
+    this.activity.setVisible(!this.menu.hidden && !b && !this.province);
     if (!b) {
       this.host.setPaintHandler(null);
       this.host.setCursor(null);
+      this.host.requestRender();
     } else {
       this.host.setPaintHandler((sx, sy) => this.paintAt(sx, sy));
     }
@@ -407,18 +596,43 @@ export class GameUi {
 
   /** The brush outline follows the mouse while a brush is picked. */
   hover(p: [number, number] | null): void {
+    this.toolHint = "";
+    if (this.province && p) {
+      const inside = this.host.ownerAt(...p) === this.host.world().mineId;
+      this.toolHint = !inside ? "Outside your country" : this.redrawing ? "Redraw province · Drag to paint" : "Select province";
+      this.host.setCursor(this.redrawing ? { radius: this.radius + 0.5, color: "#fff3ac", valid: inside } : null);
+      return;
+    }
     if (!this.brush || !p) return this.host.setCursor(null);
     const meta = BRUSHES.find((b) => b.id === this.brush)!;
     const r = this.host.world().sim.brushes.sizes[this.brushSize] ?? 1;
-    this.host.setCursor({ radius: r + 0.5, color: meta.color, valid: true });
+    const w = this.host.world();
+    const last = this.lastStroke;
+    if (last && p[0] === last.x && p[1] === last.y && r === last.size) {
+      this.toolHint = `${meta.name} · ${last.count} ${this.brush === "erase" ? "cleared" : "marked"} · ${last.delta > 0 ? "+" : ""}${last.delta} ✦`;
+      this.host.setCursor({ radius: r + 0.5, color: meta.color, valid: true });
+      return;
+    }
+    this.lastStroke = undefined;
+    const quote = w.planPaint(this.brush === "erase" ? null : this.brush, ...p, r);
+    const cost = Number((quote.remaining - w.influence).toFixed(2));
+    const valid = quote.changed.length > 0;
+    const reason = this.brush === "erase" ? "Nothing to erase" :
+      w.influence < w.sim.brushes.cost[this.brush] ? "Need more influence" :
+      this.brush === "warGoal" ? "Choose unmarked foreign land" : "Choose unmarked home land";
+    this.toolHint = `${meta.name} · ${valid ? (cost > 0 ? "+" : "") + cost + " ✦" : reason} · Esc to stop`;
+    this.host.setCursor({ radius: r + 0.5, color: meta.color, valid });
   }
 
   private paintAt(sx: number, sy: number): boolean {
     const p = this.host.pixelUnder(sx, sy);
     if (!p || !this.brush) return true;
     const w = this.host.world();
-    const changed = w.paintAt(this.brush === "erase" ? null : this.brush, p[0], p[1], w.sim.brushes.sizes[this.brushSize] ?? 1);
+    const size = w.sim.brushes.sizes[this.brushSize] ?? 1;
+    const before = w.influence;
+    const changed = w.paintAt(this.brush === "erase" ? null : this.brush, p[0], p[1], size);
     if (changed.length) {
+      this.lastStroke = { x: p[0], y: p[1], size, count: changed.length, delta: Number((w.influence - before).toFixed(2)) };
       this.host.paintChanged(changed);
       if (this.panel === "brush") this.renderPanel();
     } else if (this.brush !== "erase" && w.influence < (w.sim.brushes.cost[this.brush as BrushId] ?? 0)) this.toast("Out of influence: wait for more, or erase some paint.");
@@ -429,6 +643,7 @@ export class GameUi {
 
   /** Right-click on the map: the diplomacy menu for the nation there. */
   rightClick(sx: number, sy: number): void {
+    if (this.province) return;
     const w = this.host.world();
     const p = this.host.pixelUnder(sx, sy);
     const id = p ? this.host.ownerAt(...p) : 0;
@@ -503,8 +718,8 @@ export class GameUi {
     const mine = w.mineId;
     const near = new Set<number>([mine, ...(w.neighbours[mine - 1] ?? [])]);
     const list = w.events
-      .filter((e: GameEvent) => this.eventFilter === "all" || e.nations.some((n) => near.has(n)))
-      .slice(-6)
+      .filter((e: GameEvent) => this.eventFilter === "all" || (this.eventFilter === "mine" ? e.nations.includes(mine) : e.nations.some((n) => near.has(n))))
+      .slice(-18)
       .reverse();
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const kindIcon: Record<string, [string, string]> = {
@@ -519,13 +734,38 @@ export class GameUi {
       coalition: ["link", "#e0604f"],
       revolt: ["flame", "#e8a25a"],
     };
-    this.feed.innerHTML = `<div class="ef-head"><span>World news</span>
-        <button type="button" data-filter="near" class="${this.eventFilter === "near" ? "on" : ""}">Near you</button>
-        <button type="button" data-filter="all" class="${this.eventFilter === "all" ? "on" : ""}">Everything</button></div>
-      ${list.map((e) => `<div class="ef-row${e.nations.includes(mine) ? " mine" : ""}" data-nation="${e.nations[0] ?? 0}">${badge(...(kindIcon[e.kind] ?? kindIcon.info))}<span><small>${months[e.month]} ${e.year}</small> ${escapeHtml(e.text)}</span></div>`).join("") || '<p class="ef-empty">Nothing has happened yet. Press ▶ (or Space) to start the clock.</p>'}`;
+    this.feed.innerHTML = `<div class="ef-head"><span>Chronicle</span>
+        <button type="button" data-filter="mine" class="${this.eventFilter === "mine" ? "on" : ""}">Yours</button>
+        <button type="button" data-filter="near" class="${this.eventFilter === "near" ? "on" : ""}">Nearby</button>
+        <button type="button" data-filter="all" class="${this.eventFilter === "all" ? "on" : ""}">World</button></div>
+      ${list.map((e) => `<button type="button" class="ef-row${e.nations.includes(mine) ? " mine" : ""}" data-nation="${e.nations[0] ?? 0}" ${e.at !== undefined ? `data-at="${e.at}" title="Show event location"` : 'title="Find country"'}>${badge(...(kindIcon[e.kind] ?? kindIcon.info))}<span><small>${months[e.month]} ${e.year}</small> ${escapeHtml(e.text)}${e.at !== undefined ? " ↗" : ""}</span></button>`).join("") || '<p class="ef-empty">No events here yet. Press Space to run the clock.</p>'}`;
   }
 
   // ---------------------------------------------------------------- when your nation falls
+
+  private showCampaignSummary(fell: boolean): void {
+    const w = this.host.world();
+    const mine = w.mineId;
+    const here = w.sheets[mine - 1]?.stats;
+    const surviving = w.live.filter((l) => l.alive).length;
+    const live = w.live[mine - 1];
+    const learned = Object.values(live?.knowledge ?? {}).reduce((n, field) => n + field.years.length, 0);
+    const report = here && w.alive(mine)
+      ? `<p><b>${escapeHtml(w.name(mine))}</b> · ${escapeHtml(here.land.text)}</p>
+         <p>${escapeHtml(here.population.text)} people · ${escapeHtml(here.gdp.text)} GDP</p>
+         <p>${live.towns?.length ?? 0} towns · ${live.sites.length} buildings · ${learned} discoveries · ${live.politics?.laws.length ?? 0} reforms</p>`
+      : "<p>Your nation has fallen.</p>";
+    this.dialog.innerHTML = `<div class="gd-box">
+      <span class="gd-date">${w.sim.clock.startYear} – ${w.sim.clock.endYear}</span>
+      <h2>Campaign complete</h2>
+      ${report}
+      <p>${surviving} nations remain · ${w.wars.length} active wars</p>
+      <p class="gd-small">You can keep playing beyond ${w.year}. Annual autosaves continue.</p>
+      <div class="gd-actions">${fell ? '<button type="button" class="gp-btn primary" data-dlg="fallen">Next</button>' :
+        '<button type="button" class="gp-btn" data-dlg="close">Stay paused</button><button type="button" class="gp-btn primary" data-dlg="continue">Keep playing</button>'}</div>
+    </div>`;
+    this.dialog.hidden = false;
+  }
 
   private showFallen(): void {
     const w = this.host.world();
@@ -553,18 +793,22 @@ export class GameUi {
 
   /** The short guide (first time, and from the How to button). */
   private showHowTo(): void {
+    if (!this.dialog.hidden) return;
     const w = this.host.world();
     const c = w.sim.influence.costs;
     this.dialog.innerHTML = `<div class="gd-box howto"><h2>How to play</h2>
       <ol>
-        <li><b>Start the clock</b> with ▶ in the top strip (or <b>Space</b>); keys <b>1 2 3</b> set the speed. A month passes every few seconds.</li>
-        <li><b>Your nation runs itself</b>, like every other nation: it builds, recruits, makes friends and enemies. You <b>guide</b> it with <b>influence ✦</b>, which you earn every month.</li>
-        <li><b>Build</b>, <b>Army</b> and <b>Wars</b> on the left let you push it: a building (✦${c.build}), divisions (✦${c.recruit} each; your armies go to the fronts by themselves, or command them in Army), better or worse relations, an alliance, war (✦${c.declareWar}) or peace. It can say no, and tells you why.</li>
-        <li><b>Right-click</b> any nation for diplomacy. <b>Brushes</b> paint land you want (War goal), land to guard (Defend) and land to grow (Develop).</li>
-        <li>In a war the stronger side <b>pushes the border pixel by pixel</b> (mountains and rivers slow it). When you're winning, you choose when to make peace; you keep what you took. Watch <b>World news</b> in the corner, and point at any number to see where it comes from.</li>
-        <li><b>Watch your neighbours.</b> Nations mass troops on a border before they attack (a dashed ring on the map). Grab too much land and they form <b>coalitions</b> against you. Unstable nations can lose a region to a <b>revolt</b>.</li>
+        <li><b>Fill the world</b> in the top right to add neighbours. Use <b>Next nation</b> first if you want to place a rival yourself.</li>
+        <li><b>Space</b> starts or pauses the clock. Keys <b>1 2 3</b> set the speed. The campaign runs from ${w.sim.clock.startYear} to ${w.sim.clock.endYear}. You can keep playing after that.</li>
+        <li><b>Council</b> shows how your wonder works. Set taxes and job priorities, or win three estate votes to pass a reform. Check grain before moving workers to forges.</li>
+        <li><b>Build</b> spends ✦${c.build} to prioritise a project. People also build and settle near work on their own. Click the activity bar above the map controls for progress, then a project to find its site. Hover an icon to inspect it.</li>
+        <li><b>Check your ability</b> on the bottom right. A workshop, a school or a war can awaken it. Hover over a stat to see what changed.</li>
+        <li><b>Right-click</b> a neighbour for diplomacy. In <b>Army</b>, recruit divisions for ✦${c.recruit} each. Training, morale and terrain help smaller forces hold a border.</li>
+        <li><b>Wars</b> lets you declare war for ✦${c.declareWar} or negotiate peace. Keep the towns and buildings on land you win. Rapid expansion can unite your neighbours against you.</li>
+        <li>Click the enemy flag above the map to find the fighting. Use <b>›</b> to switch wars. Paint a <b>War goal</b> to steer your advance.</li>
+        <li><b>Home</b> finds your country, <b>F</b> fits the world and <b>H</b> hides the panels. Choose map layers under <b>Settings</b>.</li>
       </ol>
-      <p class="gd-small">The game saves itself every year; the start screen shows Continue.</p>
+      <p class="gd-small">Influence ✦ grows each month. The game saves yearly in this browser. Choose Continue on the start screen to return.</p>
       <div class="gd-actions"><button type="button" class="gp-btn primary" data-dlg="close">Got it</button></div></div>`;
     this.dialog.hidden = false;
   }
@@ -584,6 +828,8 @@ export class GameUi {
       return;
     }
     if (act === "close") return;
+    if (act === "fallen") return this.showFallen();
+    if (act === "continue") return this.setSpeed(this.lastSpeed);
     if (act === "pick") {
       this.pickingNation = true;
       this.toast("Click any nation on the map to guide it.", true);

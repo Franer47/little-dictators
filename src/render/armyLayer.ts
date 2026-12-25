@@ -4,6 +4,7 @@
 // somewhere else it marches there smoothly instead of jumping. Which nations' armies show is
 // decided by the screen (src/ui/placement.ts): yours, your enemies' and the one you look at.
 
+import { mapDisplay } from "./mapDisplay.ts";
 import { compactNumber } from "../game/numbers.ts";
 import type { MapOverlay, MapView } from "./mapRenderer.ts";
 
@@ -102,7 +103,7 @@ export class ArmyLayer implements MapOverlay {
   draw(ctx: CanvasRenderingContext2D, v: MapView): void {
     this.hits = [];
     this.mapWidth = v.mapWidth;
-    if (!this.visible || !this.shown.size) return;
+    if (!mapDisplay.armies || !this.visible || !this.shown.size) return;
     const now = performance.now();
     const u = v.dpr;
     const margin = 60 * u;
@@ -254,6 +255,7 @@ export class ArmyLayer implements MapOverlay {
 
   /** The army token at a screen point (CSS pixels), if any. */
   hit(x: number, y: number): { nation: number; army: number } | null {
+    if (!mapDisplay.armies || !this.visible) return null;
     for (let i = this.hits.length - 1; i >= 0; i--) {
       const h = this.hits[i];
       if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) return { nation: h.nation, army: h.army };

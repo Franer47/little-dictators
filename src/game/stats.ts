@@ -19,6 +19,7 @@ import { compactNumber } from "./numbers.ts";
 import { createRng } from "./random.ts";
 import { scratch } from "./scratch.ts";
 import type { DivisionRules } from "./army.ts";
+import type { Ability } from "./ability.ts";
 import type { Wheel, WheelData } from "./wheels.ts";
 
 // ---------------------------------------------------------------- the data file
@@ -557,6 +558,7 @@ export interface Factor {
 }
 
 export interface StatSheet {
+  ability?: Ability;
   stats: Record<StatId, Stat>;
   factors: Record<FactorId, Factor>;
   /**
@@ -586,8 +588,10 @@ interface Contribution {
  * and land. Everything is optional: without it the sheet shows the nation as it starts.
  */
 export interface LiveState {
+  ability?: Ability;
   /** People living there now (it grows month by month). Default: rolled density × land. */
   population?: number;
+  urban?: { count: number; residents: number; largest: { name: string; residents: number } };
   /** Soldiers actually under arms (its divisions). Default: the peacetime army. */
   army?: number;
   /** Money in the vaults now. Default: the starting savings. */
@@ -596,7 +600,9 @@ export interface LiveState {
   development?: number;
   /** Money received (+) or paid (−) every year in tribute. */
   tribute?: number;
-  /** Extra modifiers, e.g. buildings ("Farm (level 2)") or being in debt. */
+  /** Production from completed sites as shares of base GDP. */
+  output?: { label: string; share: number }[];
+  /** Extra modifiers, e.g. farms or being in debt. */
   mods?: { label: string; set: ModSet; scale?: number }[];
   /** Stability now, as the running game works it out (src/sim/stability.ts), with its why lines. Default: the rolled value. */
   stability?: { value: number; lines: string[] };
@@ -657,6 +663,11 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
 
   // Buildings and anything else the running game adds.
   for (const m of live.mods ?? []) add(m.set, m.label, m.scale ?? 1, true);
+  const ability = live.ability;
+  if (ability?.active) {
+    const source = ability.doubledBy ? `${ability.name} ×2 (${ability.doubledBy})` : ability.name;
+    add(ability.set, source, 1, true);
+  }
 
   // The shape of the land costs cohesion.
   const c = data.cohesion;
@@ -714,7 +725,9 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
   const perPerson = rolledPeople > 0 ? gdpRolled / rolledPeople : 0;
 
   const population = live.population ?? density * land.km;
-  const gdp = population * perPerson;
+  const production = live.output ?? [];
+  const baseGDP = population * perPerson;
+  const gdp = baseGDP * (1 + production.reduce((sum, item) => sum + item.share, 0));
   const income = gdp * f("taxRate");
   const manpower = population * f("recruitRate");
   const wanted = manpower * f("armyShare");
@@ -768,10 +781,18 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
 
   const stats: Record<StatId, Stat> = {
     population: stat("population", population, people(population), [
-      `${density < 10 ? density.toFixed(1) : Math.round(density)} people/km² × ${kmText(land.km)} km² of land`,
+      ...(live.urban ? [
+        `${people(live.urban.residents)} in ${live.urban.count} ${live.urban.count === 1 ? "town" : "towns"} · ${people(population - live.urban.residents)} rural`,
+        `Largest settlement · ${live.urban.largest.name}, ${people(live.urban.largest.residents)} residents`,
+        "People move to local jobs each year. Urban productivity raises GDP.",
+      ] : []),
+      `Founding density · ${density < 10 ? density.toFixed(1) : Math.round(density)} people/km²`,
       ...(Math.abs(land.km - rolledKm) > rolledKm * 0.005 ? [`(Rolled ${kmText(rolledKm)} km² and ~${people(rolledPeople)} people; it got ${kmText(land.km)} km²)`] : []),
+    ], live.urban ? { detail: `${live.urban.count} ${live.urban.count === 1 ? "town" : "towns"} · ${Math.round(100 * live.urban.residents / Math.max(1, population))}% urban` } : {}),
+    gdp: stat("gdp", gdp, money(gdp), [
+      `Population ${people(population)} × $${withCommas(perPerson)} per person = ${money(baseGDP)}`,
+      ...production.map(({ label, share }) => `${label} +${pctText(share)} of base GDP (+${money(baseGDP * share)})`),
     ]),
-    gdp: stat("gdp", gdp, money(gdp), [`Population ${people(population)} × $${withCommas(perPerson)} per person`]),
     income: stat("income", income, `${money(income)}/yr`, [`GDP ${money(gdp)} × tax rate ${pctText(f("taxRate"))}`, ...indent("taxRate")]),
     manpower: stat("manpower", manpower, people(manpower), [`Population ${people(population)} × recruit rate ${pctText(f("recruitRate"))}`, ...indent("recruitRate")]),
     army: stat(
@@ -871,7 +892,7 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
     naval: score("naval"),
     cohesion: score("cohesion"),
   };
-  return { stats, factors, land, ideologies, baseArmy, stabilityParts };
+  return { stats, factors, land, ideologies, baseArmy, stabilityParts, ability };
 }
 
 /**

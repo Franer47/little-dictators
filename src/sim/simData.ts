@@ -16,15 +16,14 @@ export interface BuildingSpec {
   costYears: number;
   costGrowth: number;
   months: number;
-  maxLevel: number;
+  /** Extra annual output as a share of base GDP per effective site. */
+  output: number;
   needs?: "coast";
   effects: ModSet;
-  /** The effects as written in the file, e.g. { food: "+8%" }, for showing. */
-  effectText: Record<string, string>;
 }
 
 export interface SimData {
-  clock: { startYear: number; msPerMonth: number; speeds: number[] };
+  clock: { startYear: number; endYear: number; msPerMonth: number; speeds: number[] };
   influence: { start: number; perMonth: number; perStability: number; perPopularity: number; max: number; costs: Record<PushId, number> };
   brushes: { cost: Record<BrushId, number>; eraseRefund: number; sizes: number[] };
   buildings: BuildingSpec[];
@@ -170,7 +169,9 @@ export function parseSimData(raw: unknown): SimData {
   const clockSec = section("clock");
   const speeds = clockSec.speeds;
   if (!Array.isArray(speeds) || !speeds.length || !speeds.every((v) => typeof v === "number" && v > 0)) fail(`clock.speeds must be a list of numbers, e.g. [1, 3, 10]`);
-  const clock = { ...numbers("clock", ["startYear", "msPerMonth"]), speeds: speeds as number[] };
+  const clock = { ...numbers("clock", ["startYear", "endYear", "msPerMonth"]), speeds: speeds as number[] };
+  if (!Number.isInteger(clock.startYear) || !Number.isInteger(clock.endYear) || clock.endYear <= clock.startYear || clock.msPerMonth <= 0)
+    fail("clock needs whole years, an end after the start and a positive month length");
 
   const infSec = section("influence");
   if (!isObject(infSec.costs)) fail(`influence.costs must be { "build": 6, … }`);
@@ -216,10 +217,9 @@ export function parseSimData(raw: unknown): SimData {
       costYears: num("costYears"),
       costGrowth: num("costGrowth"),
       months: num("months", 1),
-      maxLevel: num("maxLevel", 1),
+      output: spec.output === undefined ? 0 : num("output"),
       needs: spec.needs as "coast" | undefined,
       effects: readModSet(spec.effects, `${where}.effects`),
-      effectText: Object.fromEntries(Object.entries(spec.effects as Record<string, unknown>).filter(([k]) => k !== "about").map(([k, v]) => [k, String(v)])),
     });
   }
   if (!buildings.length) fail(`"buildings" needs at least one building`);

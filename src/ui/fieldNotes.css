@@ -1,0 +1,112 @@
+/* Shared site artwork in the catalogue and the map inspector. */
+.site-art {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 50% 70%, #426266, #102833);
+  border: 1px solid #c0a87059;
+}
+.site-art svg { display: block; width: 94%; height: 94%; }
+#game-panel .gp-building { grid-template-columns: auto minmax(0,1fr) auto; }
+#game-panel .gp-b-name { font-size: 14px; }
+#game-panel .gp-b-cost { color: #edd7a6; margin-top: 3px; }
+#game-panel .gp-b-eff { line-height: 1.4; }
+#game-panel .site-project {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  cursor: pointer;
+  font: 500 12px system-ui, sans-serif;
+  text-align: left;
+  padding: 7px 9px;
+  background: #0a202bd9;
+  color: var(--ink);
+  border: 1px solid #77afab3d;
+  border-radius: 5px;
+}
+#game-panel .site-project:hover { background: #255056; }
+#game-panel .site-project b { color: var(--gold-bright); }
+#game-panel .site-project > i { grid-column: 1 / -1; background: #38525a; }
+#game-panel .site-project i { height: 4px; display: block; border-radius: 3px; }
+#game-panel .site-project i i { background: var(--gold); }
+#event-feed button.ef-row {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  background: transparent;
+  color: #d5e3e4;
+  padding: 5px 3px;
+}
+#event-feed button.ef-row:hover { background: #34555b; }
+#event-feed button.ef-row.mine { color: #ffe2ad; }
+#event-feed button.ef-row .ic { flex-shrink: 0; }
+#event-feed button.ef-row small { font-weight: 600; margin-right: 5px; }
+#event-feed .ef-head { gap: 4px; }
+body.has-strip #game-toast {
+  bottom: 123px;
+  max-width: min(400px,calc(100vw - 40px));
+  font: 600 13px/1.45 system-ui,sans-serif;
+  pointer-events: none;
+  border-radius: 6px;
+}
+body #game-toast.ok { background: #112f32f5; border-color: #80c3a7; }
+#map-hint, #map-pin {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+#map-hint:not([hidden]) {
+  z-index: 10;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--frame);
+  border: var(--line);
+  border-radius: 7px;
+  font: 12px/1.45 system-ui,sans-serif;
+  width: max-content;
+  max-width: min(288px, 80vw);
+  padding: 9px 12px;
+}
+#map-hint b { font-size: 13px; color: var(--gold-bright); }
+#map-hint span, #map-hint small { display: block; }
+#map-hint small { font-size: 12px; color: #9cdebd; }
+#map-hint span:last-child { color: #bbd0d2; }
+#map-pin {
+  width: 48px;
+  height: 48px;
+  margin: -24px;
+  z-index: 2;
+  border: 2px solid #fff0b7;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #38291c, inset 0 0 0 1px #38291c,0 0 15px #ffc356;
+}
+#map-pin::before {
+  content: "";
+  position: absolute;
+  top: -15px;
+  left: 15px;
+  border-top: 10px solid #fff0b7;
+  border-inline: 7px solid transparent;
+  filter: drop-shadow(0 1px 1px #292015);
+}
+body.map-only :is(#map-pin, #map-hint:not([hidden]), #game-toast),
+body:has(#game-dialog:not([hidden]), dialog[open], #wheel-screen) :is(#map-pin, #map-hint:not([hidden]), #game-toast) {
+  display: none;
+}
+@media (max-width: 1100px) {
+  #event-feed .ef-head span { font-size: 10px; letter-spacing: .03em; }
+}
+@media (max-width: 760px) {
+  .site-art { width: 32px; height: 32px; }
+  #event-feed .ef-head span { display:none; }
+}

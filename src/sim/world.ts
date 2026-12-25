@@ -7,19 +7,26 @@
 // but the player can push it with influence points: build this, recruit, war, peace, relations.
 // The nation may still say no, and says why.
 
+import { settle, transferResidents, urbanPopulation, urbanProductivity, type Settlement } from "./settlements.ts";
+import type { Province } from "./provinces.ts";
 import type { GameMap } from "../map/gameMap.ts";
 import type { Nation } from "../game/nation.ts";
+import { nationalAbility } from "../game/ability.ts";
 import type { Territory } from "../game/territory.ts";
-import { baseDivisionCount } from "../game/army.ts";
+import { divisionSize, startingDivisions } from "../game/army.ts";
 import { mapName } from "../game/labels.ts";
 import { compactNumber } from "../game/numbers.ts";
 import { createRng, type Rng } from "../game/random.ts";
 import { accessShare, statSheet, surveyLand, type LandFacts, type LiveState, type StatSheet, type StatsData } from "../game/stats.ts";
 import type { BrushId, BuildingSpec, PushId, SimData } from "./simData.ts";
 import { aiMonthly, aiRecruit, aiThink } from "./ai.ts";
-import { capitalOf, organizeArmies, type ArmyLive, type Stance } from "./armies.ts";
+import { capitalOf, fieldStrength, organizeArmies, type ArmyLive, type Stance } from "./armies.ts";
 import { stabilityEffect, stabilityEvent, stabilityLines, startStability, updateStability, type StabilityLive } from "./stability.ts";
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
+import { applyMarket, clearMarkets, type Market, type Policy } from "./markets.ts";
+import { nationalWonder } from "./wonders.ts";
+import { advanceDiscoveries, applyDiscoveries, type Knowledge } from "./discoveries.ts";
+import { applyReforms, updateEstates, type Politics } from "./reforms.ts";
 
 /** What the world needs to know about a nation on the map (the placement screen's PlacedNation). */
 export interface WorldNation {
@@ -38,17 +45,28 @@ export interface DivisionLive {
 
 /** A nation's state that changes as time runs. */
 export interface NationLive {
+  /** Research progress and adoption years, absent in older saves. */
+  knowledge?: Knowledge;
+  /** A missing policy in an older save means balanced work and standard taxes. */
+  policy?: Policy;
+  politics?: Politics;
   alive: boolean;
   population: number;
   treasury: number;
   development: number;
-  /** Building levels by building id. */
+  /** Counts of completed sites by building id. */
   buildings: Record<string, number>;
   /** Under construction: which building, months left, and the pixel it stands on. */
-  building: { id: string; monthsLeft: number; at: number }[];
-  /** Where finished buildings stand (one per level built), for the map. */
+  building: { id: string; monthsLeft: number; at: number; monthsTotal?: number; commissionedBy?: number }[];
+  /** Where finished buildings stand, for the map and land transfers. */
   sites: { id: string; at: number }[];
+  /** Residents are a subset of population. Older saves start with no towns. */
+  towns?: Settlement[];
+  /** Player-edited boundaries. Reconcile against the holding when opening the editor. */
+  provinces?: Province[];
   divisions: DivisionLive[];
+  /** Morale points lost to recent casualties. Older saves start without a penalty. */
+  fatigue?: number;
   /** Its armies (see armies.ts); divisions not in one are in the reserve. */
   armies?: ArmyLive[];
   /** The number the next new army gets ("3rd Army"). */
@@ -86,6 +104,11 @@ export interface War {
 
 /** A front where armies fought this month: the two sides, who pushed (0 = nobody), by how much (0..1), and the troops each side lost there. */
 export interface Battle {
+  warId: number;
+  /** Land transferred during this battle, in square kilometres. */
+  area: number;
+  /** Centre of the advance or the contested shore for a blocked landing. */
+  at?: number;
   a: number;
   d: number;
   winner: number;
@@ -155,6 +178,16 @@ export interface WorldOptions {
 const pairKey = (a: number, b: number): number => (a < b ? a * 65536 + b : b * 65536 + a);
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
+/** Preserve existing investments. Beyond five, each additional site adds a smaller bonus. */
+export function siteBenefit(count: number): number {
+  return count <= 5 ? count : 5 + Math.log1p(count - 5);
+}
+
+/** The workforce available for construction grows more slowly than the population. */
+function workforce(population: number): number {
+  return 1 + Math.log2(1 + Math.max(0, population) / 1_000_000);
+}
+
 export class World {
   year: number;
   /** 0 = January. */
@@ -167,6 +200,8 @@ export class World {
   land: LandFacts[] = [];
   /** Each nation's neighbours (by id − 1), from the land. */
   neighbours: Set<number>[] = [];
+  /** Monthly batches of goods. Rebuilt from the current workforce and routes on load. */
+  markets: Market[] = [];
   wars: War[] = [];
   /** This month's battles (for the map). */
   battles: Battle[] = [];
@@ -187,6 +222,8 @@ export class World {
   /** The player's paint: 0 none, 1 war goal, 2 defend, 3 develop (one value per map pixel). */
   paint: Uint8Array;
   rng: Rng;
+  /** Monthly news is independent of the rolling history limit. */
+  private tickEvents?: GameEvent[];
   private nextWarId = 1;
   private landDirty = true;
   /** Pixels that changed owner since the screen last repainted them. */
@@ -287,28 +324,34 @@ export class World {
     for (let i = this.live.length; i < this.nations.length; i++) this.live.push(this.startLive(i + 1));
     for (let i = 0; i < this.live.length; i++) if (!this.live[i].armies && this.sheets[i]) organizeArmies(this, i + 1);
     if (this.sheets.length !== this.nations.length) everyone = true;
+    // A new border's relations must be known before routing the first shipment.
+    // Otherwise a paused save and reload can change prices and employment.
+    for (let i = 0; i < this.nations.length; i++) {
+      this.sheets[i] ??= statSheet(this.nations[i].nation, this.land[i], stats);
+    }
+    this.ensureRelations();
     const tributeIn = new Map<number, number>();
+    this.markets = clearMarkets(this);
     for (const l of this.live) for (const t of l.tributes) tributeIn.set(t.to, (tributeIn.get(t.to) ?? 0) + t.amount);
     // Month by month the numbers change slowly, so only a quarter of the nations (in turn) are
     // worked out again, plus the player's, those at war and those that just changed.
     const mine = this.mineId;
     const fighting = new Set<number>();
-    if (!everyone) for (const w of this.wars) for (const id of [...w.attackers, ...w.defenders]) fighting.add(id);
+    for (const w of this.wars) for (const id of [...w.attackers, ...w.defenders]) fighting.add(id);
     this.nations.forEach((n, i) => {
       const id = i + 1;
       if (!everyone && id % 4 !== this.month % 4 && id !== mine && !fighting.has(id) && !this.dirty.has(id)) return;
-      this.sheets[i] = statSheet(n.nation, this.land[i], stats, this.liveState(id, tributeIn.get(id) ?? 0));
+      this.sheets[i] = statSheet(n.nation, this.land[i], stats, this.liveState(id, tributeIn.get(id) ?? 0, fighting.has(id)));
     });
     // New nations (and old saves): stability starts from the roll, squeezed toward 50.
     this.live.forEach((l, i) => {
       const s = this.sheets[i];
       if (l.alive && l.stability === undefined && s) {
         startStability(this, l, s);
-        this.sheets[i] = statSheet(this.nations[i].nation, this.land[i], stats, this.liveState(i + 1, tributeIn.get(i + 1) ?? 0));
+        this.sheets[i] = statSheet(this.nations[i].nation, this.land[i], stats, this.liveState(i + 1, tributeIn.get(i + 1) ?? 0, fighting.has(i + 1)));
       }
     });
     this.dirty.clear();
-    this.ensureRelations();
   }
 
   /** A nation's numbers changed: work its sheet out again next time. */
@@ -317,22 +360,37 @@ export class World {
   }
 
   /** What a nation's stat sheet needs from its live state. */
-  private liveState(id: number, tributeIn: number): LiveState {
+  private liveState(id: number, tributeIn: number, atWar: boolean): LiveState {
     const l = this.live[id - 1];
     const mods: LiveState["mods"] = [];
+    const output: LiveState["output"] = [];
+    applyMarket(this.markets[id - 1], l.policy, mods, output);
+    applyDiscoveries(l.knowledge, mods, output);
+    applyReforms(l, mods);
+    if (l.towns?.length) output.push({ label: "Urban productivity", share: urbanProductivity(l) });
     for (const b of this.sim.buildings) {
-      const level = l.buildings[b.id] ?? 0;
-      if (level > 0) mods.push({ label: `${b.name} (level ${level})`, set: b.effects, scale: level });
+      const count = l.buildings[b.id] ?? 0;
+      if (!count) continue;
+      const scale = siteBenefit(count);
+      const label = `${b.name} ×${count}`;
+      mods.push({ label, set: b.effects, scale });
+      if (b.output) output.push({ label, share: b.output * scale });
     }
     if (l.treasury < 0) mods.push({ label: "In debt", set: this.sim.growth.debt });
     const paid = l.tributes.reduce((s, t) => s + t.amount, 0);
     return {
+      ability: nationalAbility(this.nations[id - 1].nation, l.buildings, l.treasury < 0, atWar),
       population: l.population,
+      urban: l.towns?.length ? {
+        count: l.towns.length, residents: urbanPopulation(l),
+        largest: l.towns.reduce((a, b) => a.residents >= b.residents ? a : b),
+      } : undefined,
       army: l.divisions.reduce((s, d) => s + d.troops, 0),
       treasury: l.treasury,
       development: l.development,
       tribute: tributeIn - paid,
       mods,
+      output,
       stability: l.stability === undefined ? undefined : { value: l.stability, lines: stabilityLines(this, l, this.sheets[id - 1]) },
       stabilityEffect: stabilityEffect(this, l),
     };
@@ -342,8 +400,7 @@ export class World {
     const n = this.nations[id - 1];
     const sheet = statSheet(n.nation, this.land[id - 1], this.opts.stats);
     const rules = this.opts.stats.divisions;
-    const divisions: DivisionLive[] = [];
-    for (let k = baseDivisionCount(sheet.baseArmy, rules); k > 0; k--) divisions.push({ troops: rules.size, training: 0 });
+    const divisions = startingDivisions(sheet.baseArmy, rules);
     return {
       alive: this.land[id - 1].pixels > 0,
       population: sheet.stats.population.value,
@@ -422,14 +479,14 @@ export class World {
     return this.wars.find((w) => (w.attackers.includes(a) && w.defenders.includes(b)) || (w.attackers.includes(b) && w.defenders.includes(a)));
   }
 
-  /** Troops ready to fight × army quality ÷ 50. */
+  /** Current recruit size, scaled down for small national budgets. */
+  divisionSize(id: number): number {
+    return divisionSize(this.sheets[id - 1].baseArmy, this.opts.stats.divisions);
+  }
+
+  /** Power available across all fronts, before terrain and orders. */
   strength(id: number): number {
-    const l = this.live[id - 1];
-    const s = this.sheets[id - 1];
-    if (!l?.alive || !s) return 0;
-    let troops = 0;
-    for (const d of l.divisions) if (d.training === 0) troops += d.troops;
-    return (troops * s.stats.armyQuality.value) / 50;
+    return fieldStrength(this, id).power;
   }
 
   // ---------------------------------------------------------------- saving
@@ -473,7 +530,7 @@ export class World {
   /** One month passes. */
   tick(): TickResult {
     const result: TickResult = { changedPixels: [], events: [], newYear: false, playerFell: false };
-    const before = this.events.length;
+    this.tickEvents = result.events;
     this.month++;
     if (this.month === 12) {
       this.month = 0;
@@ -481,17 +538,25 @@ export class World {
       result.newYear = true;
     }
     const mine = this.mineId;
+    const wasAlive = this.alive(mine);
     const g = this.sim.growth;
+    const fighting = new Set<number>();
+    for (const war of this.wars) for (const id of [...war.attackers, ...war.defenders]) fighting.add(id);
 
     this.live.forEach((l, i) => {
       if (!l.alive) return;
       const id = i + 1;
       const s = this.sheets[i];
       // Money, people and development.
+      advanceDiscoveries(this, id, fighting.has(id));
+      const wasInDebt = l.treasury < 0;
       l.treasury += s.stats.net.value / 12;
-      l.population *= (1 + s.stats.growth.value) ** (1 / 12);
+      if (wasInDebt !== (l.treasury < 0)) this.touch(id);
+      const growth = (1 + s.stats.growth.value) ** (1 / 12);
+      l.population *= growth;
+      if (l.towns) for (const town of l.towns) town.residents *= growth;
       const target = s.factors.development.value;
-      const speed = (g.developmentPerYear + g.perSchool * (l.buildings.school ?? 0)) / 12;
+      const speed = (g.developmentPerYear + g.perSchool * siteBenefit(l.buildings.school ?? 0)) / 12;
       l.development += Math.max(-speed, Math.min(speed, target - l.development));
       // Buildings finish.
       for (const b of l.building) b.monthsLeft--;
@@ -501,12 +566,19 @@ export class World {
         l.sites.push({ id: b.id, at: b.at });
         const spec = this.buildingSpec(b.id);
         stabilityEvent(this, id, "buildings", this.sim.stability.events.building);
-        if (id === mine) this.log("build", `${this.name(id)} finished a ${spec?.name ?? b.id} (level ${l.buildings[b.id]}).`, [id], b.at);
+        if (id === mine) this.log("build", `${spec?.name ?? b.id} completed in ${this.name(id)} · ${l.buildings[b.id]} in operation.`, [id], b.at);
       }
       l.building = l.building.filter((x) => x.monthsLeft > 0);
+      if (l.thinkMonth === this.month) {
+        const town = settle(l, this.opts.map, this.opts.seed);
+        if (town && id === mine) this.log("build", `${town.name} has grown around local jobs. Zoom in to see its residents.`, [id], town.at);
+      }
       // Divisions train; tiny ones are broken up.
       for (const d of l.divisions) if (d.training > 0) d.training--;
-      l.divisions = l.divisions.filter((d) => d.troops >= this.sim.army.disband || d.training > 0);
+      const threshold = this.sim.army.disband * this.divisionSize(id) / this.opts.stats.divisions.size;
+      l.divisions = l.divisions.filter((d) => d.troops >= threshold || d.training > 0);
+      if (l.fatigue) l.fatigue = Math.max(0, l.fatigue * 0.9 - 0.1);
+      updateEstates(this, id);
       // Tribute years run out.
       if (result.newYear) {
         for (const t of l.tributes) t.yearsLeft--;
@@ -558,9 +630,9 @@ export class World {
     // Nations with no land left have fallen.
     result.changedPixels = this.takeChanged();
     if (result.changedPixels.length) this.checkFallen();
-    if (mine && !this.alive(mine)) result.playerFell = true;
+    if (wasAlive && !this.alive(mine)) result.playerFell = true;
     this.recompute(false);
-    result.events = this.events.slice(before);
+    this.tickEvents = undefined;
     return result;
   }
 
@@ -584,6 +656,9 @@ export class World {
     for (const w of this.wars) {
       w.attackers = w.attackers.filter((x) => x !== id);
       w.defenders = w.defenders.filter((x) => x !== id);
+      if (!w.attackers.length || !w.defenders.length) {
+        for (const other of [...w.attackers, ...w.defenders]) this.touch(other);
+      }
     }
     this.wars = this.wars.filter((w) => w.attackers.length && w.defenders.length);
     for (const key of [...this.alliances]) if (Math.floor(key / 65536) === id || key % 65536 === id) this.alliances.delete(key);
@@ -594,7 +669,9 @@ export class World {
   }
 
   log(kind: EventKind, text: string, nations: number[], at?: number): void {
-    this.events.push({ year: this.year, month: this.month, kind, text, nations, ...(at !== undefined && at >= 0 ? { at } : {}) });
+    const event = { year: this.year, month: this.month, kind, text, nations, ...(at !== undefined && at >= 0 ? { at } : {}) };
+    this.events.push(event);
+    this.tickEvents?.push(event);
     if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
   }
 
@@ -604,88 +681,102 @@ export class World {
     return this.sim.buildings.find((b) => b.id === id);
   }
 
-  /** What the next level of a building costs this nation now. */
-  buildCost(id: number, b: BuildingSpec): number {
-    const l = this.live[id - 1];
-    const level = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length;
-    return b.costYears * Math.max(0, this.sheets[id - 1].stats.income.value) * (1 + b.costGrowth * level);
+  /** Projects already under way continue if population falls below the current threshold. */
+  buildSlots(id: number): number {
+    return 1 + Math.floor(workforce(this.live[id - 1].population));
   }
 
-  /** Whether nation `id` can start the next level of `b` now ("" = yes, else why not). */
-  whyCantBuild(id: number, b: BuildingSpec): string {
+  /** Price at current revenues. Include earlier queued projects when quoting a new order. */
+  buildCost(id: number, b: BuildingSpec, queued = 0): number {
     const l = this.live[id - 1];
-    switch (this.buildBlock(id, b)) {
-      case "max":
-        return `${b.name} is already at the top level (${b.maxLevel}).`;
+    const count = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length + queued;
+    const revenue = Math.max(0, this.sheets[id - 1].stats.income.value);
+    return b.costYears * revenue * (1 + b.costGrowth * Math.sqrt(count)) / Math.sqrt(workforce(l.population));
+  }
+
+  whyCantBuild(id: number, b: BuildingSpec, queued = 0): string {
+    const l = this.live[id - 1];
+    switch (this.buildBlock(id, b, queued)) {
       case "coast":
         return `${b.name} needs a coast.`;
       case "busy":
-        return "It's already building two things; it waits for one to finish.";
+        return "All construction crews are busy.";
       case "money":
-        return `It can't afford it: it costs ${money(this.buildCost(id, b))} and the treasury has ${money(l.treasury)}.`;
+        return `The project costs ${money(this.buildCost(id, b, queued))} and the treasury has ${money(l.treasury)}.`;
       default:
         return "";
     }
   }
 
-  /** What stops a building now: "max" or "coast" (never), "busy" or "money" (later), or "" (nothing). */
-  buildBlock(id: number, b: BuildingSpec, queued = 0): "max" | "coast" | "busy" | "money" | "" {
+  buildBlock(id: number, b: BuildingSpec, queued = 0): "coast" | "busy" | "money" | "" {
     const l = this.live[id - 1];
-    const level = (l.buildings[b.id] ?? 0) + l.building.filter((x) => x.id === b.id).length + queued;
-    if (level >= b.maxLevel) return "max";
     if (b.needs === "coast" && !this.land[id - 1]?.coastPixels) return "coast";
-    if (l.building.length >= 2) return "busy";
-    if (l.treasury < this.buildCost(id, b)) return "money";
+    if (l.building.length >= this.buildSlots(id)) return "busy";
+    if (l.treasury < this.buildCost(id, b, queued)) return "money";
     return "";
   }
 
   /**
    * Gives these pixels to nation `to` (conquest, a peace), with what's on them: each former owner
-   * hands over the same share of its people as of its land, and the buildings standing there
-   * (and its treasury, if all its land is taken). Buildings still being built there are lost.
+   * hands over town residents, a share of the rural population and buildings standing there
+   * (and its treasury, if all its land is taken). Paid projects keep their remaining construction time.
    */
   transferLand(pixels: readonly number[], to: number): void {
     const { territory, map } = this.opts;
+    const lt = this.live[to - 1];
+    if (!lt || !territory.holding(to)) return;
+    const taken = new Set(pixels);
     const kmFrom = new Map<number, number>();
-    for (const i of pixels) {
+    for (const i of taken) {
       const o = territory.owner[i];
       if (o && o !== to) kmFrom.set(o, (kmFrom.get(o) ?? 0) + territory.areas[(i / map.width) | 0]);
     }
     const before = new Map<number, number>();
     for (const o of kmFrom.keys()) before.set(o, territory.holding(o)?.area ?? 0);
     territory.transfer(pixels, to);
-    const taken = new Set(pixels);
-    const lt = this.live[to - 1];
     for (const [from, km] of kmFrom) {
       const lf = this.live[from - 1];
-      if (!lf || !lt) continue;
-      const share = Math.min(1, km / Math.max(1e-9, before.get(from) ?? 0));
-      const people = lf.population * share;
+      if (!lf) continue;
+      const annexed = !territory.holding(from)?.pixels.length;
+      const share = annexed ? 1 : Math.min(1, km / Math.max(1e-9, before.get(from) ?? 0));
+      const priorTowns = lt.towns?.length ?? 0;
+      const migrants = transferResidents(lf, lt, taken, share);
+      const people = annexed ? lf.population : migrants;
       lf.population -= people;
       lt.population += people;
       const keep: NationLive["sites"] = [];
+      const gained = new Map<string, number>();
       for (const site of lf.sites) {
         if (!taken.has(site.at)) {
           keep.push(site);
           continue;
         }
         lf.buildings[site.id] = Math.max(0, (lf.buildings[site.id] ?? 0) - 1);
-        const spec = this.buildingSpec(site.id);
-        if (spec && (lt.buildings[site.id] ?? 0) < spec.maxLevel) {
-          lt.buildings[site.id] = (lt.buildings[site.id] ?? 0) + 1;
-          lt.sites.push(site);
-        }
+        lt.buildings[site.id] = (lt.buildings[site.id] ?? 0) + 1;
+        lt.sites.push(site);
+        gained.set(site.id, (gained.get(site.id) ?? 0) + 1);
       }
       lf.sites = keep;
+      const projects = lf.building.filter((b) => taken.has(b.at));
+      lt.building.push(...projects);
       lf.building = lf.building.filter((b) => !taken.has(b.at));
+      const capturedTowns = lt.towns?.slice(priorTowns) ?? [];
+      if ((gained.size || projects.length || capturedTowns.length) && (from === this.mineId || to === this.mineId)) {
+        const items = [...gained].map(([key, n]) => `${this.buildingSpec(key)?.name ?? key} ×${n}`);
+        if (capturedTowns.length) items.unshift(capturedTowns.map((t) => t.name).join(", "));
+        if (projects.length) items.push(`${projects.length} under construction`);
+        this.log("build", `${this.name(to)} took ${items.join(", ")} from ${this.name(from)}.`, [to, from], pixels[0]);
+      }
       // All of it taken: its treasury goes too.
-      if (share >= 0.999 && lf.treasury > 0) {
+      if (annexed && lf.treasury > 0) {
         lt.treasury += lf.treasury;
         lf.treasury = 0;
       }
       this.dirty.add(from);
     }
     this.dirty.add(to);
+    this.landDirty = true;
+    if (kmFrom.has(this.mineId) || to === this.mineId) this.landUrgent = true;
   }
 
   /**
@@ -696,29 +787,30 @@ export class World {
     const l = this.live[id - 1];
     const s = this.sheets[id - 1];
     if (!l?.alive || !s) return;
-    const rules = this.opts.stats.divisions;
     if (l.recruitQueue) {
-      const cost = rules.size * s.factors.soldierCost.value;
+      const size = this.divisionSize(id);
+      const cost = size * s.factors.soldierCost.value;
       let army = s.stats.army.value;
       let net = s.stats.net.value;
       for (let n = 0; n < this.sim.army.queuePerMonth && l.recruitQueue > 0; n++) {
         if (this.recruitBlock(id, army, net) !== "") break;
-        l.divisions.push({ troops: rules.size, training: this.sim.army.trainingMonths });
+        l.divisions.push({ troops: size, training: this.sim.army.trainingMonths });
         l.recruitQueue--;
-        army += rules.size;
+        army += size;
         net -= cost;
         this.dirty.add(id);
       }
     }
     while (l.buildQueue?.length) {
       const b = this.buildingSpec(l.buildQueue[0]);
-      const block = b ? this.buildBlock(id, b) : "max";
-      if (block === "max" || block === "coast") {
-        l.buildQueue.shift(); // can never be built: drop it
+      const block = b && this.buildBlock(id, b);
+      if (!b || block === "coast") {
+        l.buildQueue.shift();
+        if (id === this.mineId) this.influence = Math.min(this.sim.influence.max, this.influence + this.sim.influence.costs.build);
         continue;
       }
       if (block) break; // busy or short of money: wait
-      this.startBuilding(id, b!);
+      this.startBuilding(id, b, true);
       l.buildQueue.shift();
     }
   }
@@ -727,9 +819,10 @@ export class World {
   recruitBlock(id: number, army?: number, net?: number): "" | "unstable" | "men" | "money" {
     const s = this.sheets[id - 1];
     const rules = this.opts.stats.divisions;
-    const cost = rules.size * s.factors.soldierCost.value;
+    const size = this.divisionSize(id);
+    const cost = size * s.factors.soldierCost.value;
     if (s.stats.stability.value < rules.minStability) return "unstable";
-    if ((army ?? s.stats.army.value) + rules.size > s.stats.manpower.value) return "men";
+    if ((army ?? s.stats.army.value) + size > s.stats.manpower.value) return "men";
     if ((net ?? s.stats.net.value) - cost < 0) return "money";
     return "";
   }
@@ -745,11 +838,23 @@ export class World {
       : `${waiting} ordered: up to ${this.sim.army.queuePerMonth} are raised each month.`;
   }
 
-  /** Starts building the next level of `b` (pays for it now). Assumes whyCantBuild said yes. */
-  startBuilding(id: number, b: BuildingSpec): void {
+  /** Fix duration when work starts, including queued orders and AI projects. */
+  buildMonths(id: number, b: BuildingSpec): number {
+    const a = nationalWonder(this, id - 1);
+    return a?.id === "clock" ? b.months - Math.floor(b.months / a.value) : b.months;
+  }
+
+  /** Starts building a new site of `b` (pays for it now). Assumes whyCantBuild said yes. */
+  startBuilding(id: number, b: BuildingSpec, ordered = false): void {
     const l = this.live[id - 1];
     l.treasury -= this.buildCost(id, b);
-    l.building.push({ id: b.id, monthsLeft: b.months, at: this.siteFor(id, b) });
+    const monthsTotal = this.buildMonths(id, b);
+    const at = this.siteFor(id, b);
+    l.building.push({ id: b.id, monthsLeft: monthsTotal, monthsTotal, at, commissionedBy: ordered ? id : 0 });
+    if (id === this.mineId) {
+      const source = ordered ? "Your order" : "Local investment";
+      this.log("build", `${source} · ${b.name} started in ${this.name(id)} · ${monthsTotal} months.`, [id], at);
+    }
     this.dirty.add(id);
   }
 
@@ -776,7 +881,7 @@ export class World {
     return "";
   }
 
-  /** Push your nation to build the next level of a building. */
+  /** Ask for an additional building. */
   pushBuild(buildingId: string): Decision {
     const id = this.mineId;
     const b = this.buildingSpec(buildingId);
@@ -784,23 +889,19 @@ export class World {
     const l = this.live[id - 1];
     const queued = (l.buildQueue ?? []).filter((x) => x === b.id).length;
     const block = this.buildBlock(id, b, queued);
-    if (block === "max" || block === "coast") {
-      const now = this.buildBlock(id, b);
-      const why = now === "max" || now === "coast" ? this.whyCantBuild(id, b) : `${b.name} would pass the top level (${b.maxLevel}), counting the ones in the queue.`;
-      return { ok: false, reason: `Refused: ${why.charAt(0).toLowerCase()}${why.slice(1)}` };
-    }
+    if (block === "coast") return { ok: false, reason: this.whyCantBuild(id, b) };
     const unpaid = this.pay("build");
     if (unpaid) return { ok: false, reason: unpaid };
-    // Can't start yet (short of money, or already building two things): it goes in the queue.
+    // Can't start yet (short of money, or no crew available): it goes in the queue.
     if (block || l.buildQueue?.length) {
       (l.buildQueue ??= []).push(b.id);
-      const why = block === "busy" ? "it's building two things" : block === "money" ? `it needs ${money(this.buildCost(id, b))}` : "others are ahead of it";
-      return { ok: true, reason: `Ordered: a ${b.name} is in the queue (number ${l.buildQueue.length}); it starts as soon as it can (now ${why}).` };
+      const why = block === "busy" ? "all crews are busy" : block === "money" ? `it needs ${money(this.buildCost(id, b, queued))}` : "others are ahead of it";
+      return { ok: true, reason: `${b.name} is number ${l.buildQueue.length} in the queue. Work will start as soon as possible (${why}).` };
     }
     const cost = this.buildCost(id, b);
-    this.startBuilding(id, b);
+    this.startBuilding(id, b, true);
     this.recompute();
-    return { ok: true, reason: `Agreed: building a ${b.name} for ${money(cost)}, ready in ${b.months} months.` };
+    return { ok: true, reason: `${b.name} started · ${money(cost)} paid · ${this.buildMonths(id, b)} months.` };
   }
 
   /**
@@ -909,6 +1010,7 @@ export class World {
     const unpaid = this.pay("declareWar");
     if (unpaid) return { ok: false, reason: unpaid };
     this.declareWar(id, other);
+    this.recompute(false);
     return { ok: true, reason: `War! ${this.name(id)} has declared war on ${this.name(other)}.` };
   }
 
@@ -923,6 +1025,7 @@ export class World {
     const unpaid = this.pay("offerPeace");
     if (unpaid) return { ok: false, reason: unpaid };
     const terms = makePeace(this, war);
+    this.recompute(false);
     return { ok: true, reason: terms.text };
   }
 
@@ -961,6 +1064,7 @@ export class World {
       population: 0,
       treasury: 0,
       development: lf.development,
+      knowledge: structuredClone(lf.knowledge),
       buildings: {},
       building: [],
       sites: [],
@@ -1008,13 +1112,23 @@ export class World {
    * out. Returns the pixels that changed.
    */
   paintAt(brush: BrushId | null, cx: number, cy: number, radius: number): number[] {
+    const { changed, remaining, value } = this.planPaint(brush, cx, cy, radius);
+    for (const i of changed) this.paint[i] = value;
+    this.influence = remaining;
+    return changed;
+  }
+
+  /** Quote exactly the cells and influence that a click here would change. */
+  planPaint(brush: BrushId | null, cx: number, cy: number, radius: number) {
     const { map, territory } = this.opts;
     const mine = this.mineId;
-    if (!mine) return [];
+    let remaining = this.influence;
     const value = brush === "warGoal" ? 1 : brush === "defend" ? 2 : brush === "develop" ? 3 : 0;
     const costs = this.sim.brushes.cost;
     const costOf = (v: number): number => (v === 1 ? costs.warGoal : v === 2 ? costs.defend : v === 3 ? costs.develop : 0);
     const changed: number[] = [];
+    if (!mine) return { changed, remaining, value };
+    const wrapped = map.wraps && radius * 2 >= map.width ? new Set<number>() : null;
     const r2 = radius * radius + radius;
     for (let dy = -radius; dy <= radius; dy++) {
       for (let dx = -radius; dx <= radius; dx++) {
@@ -1022,26 +1136,26 @@ export class World {
         const p = map.normalize(cx + dx, cy + dy);
         if (!p) continue;
         const i = p[1] * map.width + p[0];
+        if (wrapped?.has(i)) continue;
+        wrapped?.add(i);
         const owner = territory.owner[i];
         if (!owner) continue;
         const old = this.paint[i];
         if (value === 0) {
           if (!old) continue;
-          this.influence += costOf(old) * this.sim.brushes.eraseRefund;
-          this.paint[i] = 0;
+          remaining += costOf(old) * this.sim.brushes.eraseRefund;
           changed.push(i);
           continue;
         }
         if (old === value) continue;
         if (value === 1 ? owner === mine : owner !== mine) continue;
         const cost = costOf(value);
-        if (this.influence < cost) return changed;
-        this.influence -= cost;
-        this.paint[i] = value;
+        if (remaining < cost) return { changed, remaining, value };
+        remaining -= cost;
         changed.push(i);
       }
     }
-    return changed;
+    return { changed, remaining, value };
   }
 }
 

@@ -29,12 +29,30 @@ export function armyName(n: number): string {
   return `${n}${s} Army`;
 }
 
-/** A group of divisions' fighting strength: ready troops × army quality ÷ 50. */
-export function divisionsStrength(w: World, id: number, divisions: readonly DivisionLive[]): number {
-  const q = w.sheets[id - 1]?.stats.armyQuality.value ?? 50;
+function readyTroops(divisions: readonly DivisionLive[]): number {
   let troops = 0;
   for (const d of divisions) if (d.training === 0) troops += d.troops;
-  return (troops * q) / 50;
+  return troops;
+}
+
+/**
+ * Only a fraction of a large force can fight at once. The curve is nearly linear for
+ * tiny garrisons and gives 1,000 power to 1,000 average soldiers. Calculate it ONCE
+ * for the nation, then share that power by headcount across all armies and fronts.
+ */
+export function fieldStrength(w: World, id: number) {
+  const l = w.live[id - 1];
+  const s = w.sheets[id - 1]?.stats;
+  if (!l?.alive || !s) return { ready: 0, morale: 0, fatigue: 0, inDebt: false, power: 0, perSoldier: 0 };
+  const ready = readyTroops(l.divisions);
+  const support = (s.stability.value + s.popularity.value) / 2;
+  const fatigue = l.fatigue ?? 0;
+  const inDebt = l.treasury < 0;
+  const morale = Math.round(Math.max(0, Math.min(100, support - fatigue - (inDebt ? 15 : 0))));
+  const qualityFactor = 1 + (s.armyQuality.value - 50) * 0.015;
+  const moraleFactor = 1 + (morale - 50) * 0.008;
+  const perSoldier = (1100 / (ready + 100)) ** 0.6 * qualityFactor * moraleFactor;
+  return { ready, morale, fatigue, inDebt, power: ready * perSoldier, perSoldier };
 }
 
 /** The divisions of army `armyId` (0 = the reserve). */
@@ -53,18 +71,21 @@ export function enemiesOf(w: World, id: number): number[] {
 }
 
 /** How strong `id` is on its front with `enemy`, attacking and defending, by stance. */
-export function frontPower(w: World, id: number, enemy: number): { attack: number; defence: number; armies: number } {
+export function frontPower(w: World, id: number, enemy: number) {
   const l = w.live[id - 1];
   const rules = w.sim.army;
-  if (!l?.alive) return { attack: 0, defence: 0, armies: 0 };
+  if (!l?.alive) return { attack: 0, defence: 0, armies: 0, deployed: 0 };
+  const force = fieldStrength(w, id);
   const armies = l.armies ?? [];
   const fronts = Math.max(1, enemiesOf(w, id).length);
   let attack = 0;
   let defence = 0;
+  let deployed = 0;
   let count = 0;
   for (const a of armies) {
-    const s = divisionsStrength(w, id, divisionsOf(w, id, a.id));
+    const s = readyTroops(divisionsOf(w, id, a.id)) * force.perSoldier;
     if (a.front === enemy) {
+      deployed += s;
       const st = rules.stances[a.stance];
       attack += s * st.attack;
       defence += s * st.defence;
@@ -75,8 +96,8 @@ export function frontPower(w: World, id: number, enemy: number): { attack: numbe
     }
   }
   // Every front has some local militia, even with no army on it.
-  const militia = (w.strength(id) * rules.militia) / fronts;
-  return { attack, defence: defence + militia, armies: count };
+  const militia = (force.power * rules.militia) / fronts;
+  return { attack, defence: defence + militia, armies: count, deployed };
 }
 
 /**
@@ -89,7 +110,7 @@ export function organizeArmies(w: World, id: number): void {
   const l = w.live[id - 1];
   if (!l?.alive) return;
   const rules = w.sim.army;
-  const size = w.opts.stats.divisions.size;
+  const size = w.divisionSize(id);
   l.armies ??= [];
   l.nextArmy ??= 1;
   const known = new Set(l.armies.map((a) => a.id));
@@ -170,23 +191,28 @@ export function organizeArmies(w: World, id: number): void {
     }
     return;
   }
+  const { perSoldier } = fieldStrength(w, id);
+  const powerOf = (a: ArmyLive): number => readyTroops(divisionsOf(w, id, a.id)) * perSoldier;
   const threat = enemies.map((e) => ({ e, need: Math.max(1, w.strength(e)), got: 0 }));
   for (const a of l.armies) if (a.locked && a.front) {
     const t = threat.find((x) => x.e === a.front);
-    if (t) t.got += divisionsStrength(w, id, divisionsOf(w, id, a.id));
+    if (t) t.got += powerOf(a);
   }
   // Biggest armies first, each to the front that has the least of what it needs.
-  const sized = free.map((a) => ({ a, s: divisionsStrength(w, id, divisionsOf(w, id, a.id)) })).sort((x, y) => y.s - x.s);
+  const sized = free.map((a) => ({ a, s: powerOf(a) })).sort((x, y) => y.s - x.s);
   for (const { a, s } of sized) {
     threat.sort((x, y) => x.got / x.need - y.got / y.need);
     a.front = threat[0].e;
     threat[0].got += s;
   }
-  // Stances: attack where it's stronger, dig in where it's clearly weaker.
-  for (const a of free) {
-    const mine = frontPower(w, id, a.front).defence + divisionsStrength(w, id, divisionsOf(w, id, a.id));
-    const theirs = frontPower(w, a.front, id).attack + frontPower(w, a.front, id).defence * 0.5;
-    a.stance = mine >= theirs * rules.attackOdds ? "attack" : mine * 2 < theirs ? "defend" : "hold";
+  // Compare the whole deployed force on each front. An evenly matched attacker
+  // presses its claim, while a defender waits until it has the edge to counter.
+  for (const { e, got } of threat) {
+    const theirs = frontPower(w, e, id).deployed;
+    const attacking = w.atWar(id, e)?.attackers.includes(id);
+    const threshold = attacking ? theirs / rules.attackOdds : theirs * rules.attackOdds;
+    const stance = got >= threshold ? "attack" : got * 1.4 < theirs ? "defend" : "hold";
+    for (const a of free) if (a.front === e) a.stance = stance;
   }
 }
 

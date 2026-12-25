@@ -5,4 +5,7 @@ import { defineConfig } from "vite";
 // game code puts import.meta.env.BASE_URL in front of every file it loads.
 export default defineConfig({
   base: process.env.BASE_PATH || "/",
+  // Parallel development checkouts contain their own HTML and public assets.
+  // Changes there must never reload a campaign running in this checkout.
+  server: { watch: { ignored: ["**/.claude/worktrees/**"] } },
 });

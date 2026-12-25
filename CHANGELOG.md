@@ -5,7 +5,122 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### National activity
+- Open the live summary by the map controls to follow construction, waiting
+  orders, division training, the next vote and the nearest discovery. Select a
+  project to locate its site or a waiting order to open the relevant panel.
+- Construction distinguishes local projects from your orders. Look for the same
+  miniature in Build, the activity list and on the map. Hover a site or army for
+  details. The Chronicle can filter to your country and jump to an event.
+- Brush previews quote influence before you paint. A striped outline shows
+  the order on the land. The tooltip confirms the actual cost or refund.
+
+### Map
+- Coastlines and rivers stay distinct from the land as you zoom. Elevation
+  lines reveal mountain slopes up close. Borders stay sharp at normal zoom.
+- Nine illustrated buildings appear as you zoom in. A gold ring tracks construction.
+  Nearby projects share a count, and small crowded capitals get a pointer to the site.
+- New atlas colours, ocean shading, relief and a fine geographic grid. Switch between
+  banners, political colours and terrain. Your standard has a gold crossbar.
+  Flags carry the same emblems as the country cards and give towns and wonders space.
+- Show or hide country names, towns, buildings, wonders, armies and borders independently.
+
+### Main menu and settings
+- Open the campaign atlas from a new title screen with an engraved globe drawn
+  from Earth's terrain. Continue still returns directly to your saved game.
+- Settings on the title screen and the in-game gear remember map style, visible
+  layers, news, compact controls and reduced effects on this device.
+
+### Campaign controls
+- Switch map styles, find your country or hide the interface from the map toolbar.
+  Press Home to return to your own country, H for a clear view and Escape for settings.
+- Search the world rankings by name or compare land, GDP, population and armies.
+  Select a result to fly to it. The nation list, diplomacy and map use the same flags.
+- Click the enemy flag to find the fighting. Switch wars to see the score and
+  your monthly gains or losses in each war. Settings pause the campaign.
+
+### Moving borders
+- Attacks widen a breach and close pockets before pushing farther inland. Marked
+  goals guide the advance. Mountain passes and prepared defences take longer.
+- Short crossings start with one beachhead. Remote armies cannot fight across
+  an ocean. Separate territories survive surrender until an army reaches them.
+- Follow simultaneous fronts by their moving light and fading country colours.
+  A peace signed while paused now shows its gains in order from the border.
+- Battle markers follow actual breaches and landings, including those by allies.
+  Landmark icons shrink during nearby fighting. Faster speeds group casualty counts.
+
+### National wonders
+- A country's card now shows its wonder and whether it has its matching site.
+  Build times reflect Clockwork Nation, including the workshop upgrade.
+- Every new country gets one of six equally likely national wonders on a
+  guaranteed eighteenth wheel. At review, keep it or take a preset request.
+  Requested wonders stay marked and survive other rerolls. Rerolling the
+  wonder itself uses one of your three retries and returns it to chance.
+
+### Campaign preview
+- See your national wonder near the centre of your country. Zoom closer to
+  see other countries’ wonders. The Mega Factory links to mines and workshops.
+- Six national wonders change production, learning, defence, trade and construction.
+  See costs and active bonuses in Council → Economy. Build or capture a matching
+  site to strengthen your wonder. Losing the last site removes the boost.
+- Open Stats without losing the Fill button on smaller laptop screens.
+  After filling the map, use Save game to update Continue. Clearing the map
+  now asks for confirmation.
+- Narrow windows keep placement buttons clear of the country card. First-month
+  trade uses starting relations immediately, including before a reload.
+- Campaign tests check trade, settlement ownership and buildings across a
+  save and reload. Run `npm test` to include a full 392-year simulation.
+- Your people can discover 24 techniques automatically. Open Build and choose
+  Discoveries to see what helps, when the next technique might arrive and
+  which benefits your nation already uses. World news announces pioneers.
+- Build iron mines to put idle smiths back to work. The Council flags shortages,
+  and other nations now invest in mines when they need more iron.
+- The Council now holds votes on public schooling, guild charters and professional
+  forces. See which estates support a proposal, what it costs and why opposition grows.
+  Other countries pass and repeal their own laws.
+- Set taxes and work priorities in Council. Watch grain, iron and tools move across
+  peaceful borders. A missing shipment can leave smiths idle or families short of food.
+
+### Provinces and settlements
+- Open **Brushes → Edit provinces** to split, rename, paint or merge provinces.
+  Inspect their towns, buildings and area while the game is paused. Apply your
+  changes to save the layout. Newly captured land joins nearby provinces.
+- Towns form around local jobs. Zoom in for their names and resident counts. Check
+  Population for the largest settlement and GDP for the production bonus. Capturing
+  a town brings its residents with it, and older saves can grow towns too.
+- You can build past five sites of each kind. Later sites give smaller bonuses.
+  Growing nations can run more projects at once, and your orders come first.
+  Farms, workshops, ports and markets now raise GDP. Hover GDP to see how much.
+- Conquest transfers every building and unfinished project on the captured land.
+  World news lists the sites you gained or lost.
+- New campaigns run from 1444 to 1836 in about 86 minutes at normal speed.
+  Check your results at the end, then keep playing with yearly autosaves.
+- Fill creates up to 370 nations with larger states on open land. Your country gains
+  population from newly settled territory and the camera returns to your realm.
+- Important letters still arrive after 300 news items. Spectators can watch after
+  losing their country without a repeated defeat notice.
+- Zoom in for curved borders and more visible terrain. The map info panel
+  offers simpler borders and fewer effects. Nations now get a flag based
+  on their founding results.
+- Founding now has 17 categories. Culture shapes names, while economic specialisation,
+  military tradition and a national weakness change starting strengths. The six ability
+  tiers run from common to mythic. Government and identity each have a 5.5% chance of a
+  rare branch until one is drawn. Golden legacies replace jackpots that doubled land,
+  population or wealth.
+- Population density now shows fractional values on the founding card, so a sparse
+  country's headcount matches its area and displayed density.
+- Six national abilities can awaken during a war, in debt or after construction.
+  Matching traditions double the bonus. The nation card shows what is active and why.
+
 ### Added
+- Small countries can recruit smaller divisions. The Army panel shows field power
+  and morale. Training, public support and a strong defensive position can now
+  hold off a much larger force. War score and casualties reflect the troops on each front.
+- The new brass wheel has a compass rose and an engraved rim. The review card
+  gives each nation three rerolls, even after Spin the rest. A reroll replaces
+  a whole category and recalculates linked results. Name changes remain free.
+- Pick Earth or generate new continents in the campaign atlas. The globe
+  preview follows the seed, and saved games keep their original geography.
 - **A detailed test map:** "Earth (detailed, slow)" on the start screen, 6000 pixels wide (9×
   the pixels of the main map), so small countries get real shapes instead of a handful of
   squares. Built with the same rules from finer data: elevation every 2 arc-minutes and the

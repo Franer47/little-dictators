@@ -17,9 +17,21 @@ export interface DivisionRules {
   minStability: number;
 }
 
-/** How many divisions the peacetime army makes (at least one for any army of half a division or more). */
-export function baseDivisionCount(army: number, rules: DivisionRules): number {
-  return army >= rules.size / 2 ? Math.max(1, Math.round(army / rules.size)) : 0;
+/** Smaller states can raise companies instead of having to fund a full division at once. */
+export function divisionSize(army: number, rules: DivisionRules): number {
+  let size = rules.size;
+  while (size > 1 && size * 3 > army) size = Math.max(1, Math.floor(size / 2));
+  return size;
+}
+
+/** Split the exact affordable headcount evenly, keeping the last few soldiers in service. */
+export function startingDivisions(army: number, rules: DivisionRules): { troops: number; training: number }[] {
+  const ready = Math.floor(army);
+  if (ready < 1) return [];
+  const count = Math.ceil(ready / divisionSize(army, rules));
+  const troops = Math.floor(ready / count);
+  const extra = ready % count;
+  return Array.from({ length: count }, (_, k) => ({ troops: troops + (k < extra ? 1 : 0), training: 0 }));
 }
 
 /**

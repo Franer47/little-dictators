@@ -12,7 +12,8 @@ import { compactNumber } from "../game/numbers.ts";
 import type { MapOverlay, MapView } from "./mapRenderer.ts";
 
 /** How long conquered land glows (ms). */
-const GLOW_MS = 1400;
+const GLOW_MS = 950;
+const EDGE_MS = 370;
 const SPARK_MS = 700;
 const SMOKE_MS = 1600;
 const TEXT_MS = 1800;
@@ -34,6 +35,9 @@ export type RippleKind = "war" | "peace" | "fall" | "build";
 
 interface Glow {
   pixels: number[];
+  /** Top, right, bottom and left sides facing land still held by the opponent. */
+  edges: Uint8Array;
+  local: boolean;
   rgb: string;
   t0: number;
 }
@@ -51,6 +55,8 @@ interface Particle {
 }
 
 interface FloatText {
+  front: number;
+  amount: number;
   x: number;
   y: number;
   text: string;
@@ -85,22 +91,27 @@ export class EffectsLayer implements MapOverlay {
   private ripples: Ripple[] = [];
 
   /** Newly conquered pixels glow in the conqueror's colour ("#rrggbb"). */
-  glow(pixels: number[], color: string): void {
+  glow(pixels: number[], color: string, edges: Uint8Array, local: boolean): void {
     if (!pixels.length) return;
-    this.glows.push({ pixels, rgb: lighten(color), t0: performance.now() });
+    this.glows.push({ pixels, edges, local, rgb: lighten(color), t0: performance.now() });
     this.requestRender();
   }
 
+  reset(): void {
+    this.battles = [];
+    this.glows.length = this.particles.length = this.texts.length = this.ripples.length = 0;
+  }
+
   /** A battle this month at (x, y) map pixels: sparks, smoke and the losses floating up. */
-  clash(x: number, y: number, lost: { amount: number; color: string }[], showNumbers: boolean): void {
+  clash(front: number, x: number, y: number, lost: { amount: number; color: string }[], showNumbers: boolean, fast: boolean): void {
     const now = performance.now();
     if (this.particles.length < MAX_PARTICLES) {
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < (fast ? 3 : 9); k++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 0.03 + Math.random() * 0.06;
         this.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.02, t0: now + Math.random() * 250, life: SPARK_MS, kind: "spark", size: 1.5 + Math.random() * 1.5 });
       }
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < (fast ? 1 : 3); k++) {
         const a = Math.random() * Math.PI * 2;
         this.particles.push({ x, y, vx: Math.cos(a) * 0.006, vy: -0.01 - Math.random() * 0.008, t0: now + k * 120, life: SMOKE_MS, kind: "smoke", size: 5 + Math.random() * 4 });
       }
@@ -108,7 +119,14 @@ export class EffectsLayer implements MapOverlay {
     if (showNumbers)
       lost.forEach((l, k) => {
         if (l.amount < 1) return;
-        this.texts.push({ x, y, text: `−${compactNumber(Math.round(l.amount), ["K", "M", "B"])}`, color: l.color, t0: now + k * 150, dx: k === 0 ? -16 : 16 });
+        const dx = k === 0 ? -19 : 19;
+        // At high speed several ticks fit into one animation. Combine losses
+        // from the same side for a short burst instead of stacking labels.
+        const recent = fast && this.texts.find(f => f.front === front && f.dx === dx && now - f.t0 < 850);
+        const amount = l.amount + (recent ? recent.amount : 0);
+        const text = `−${compactNumber(Math.round(amount), ["K", "M", "B"])}`;
+        if (recent) Object.assign(recent, { amount, text, x, y });
+        else this.texts.push({ front, amount, x, y, text, color: l.color, t0: now + k * 100, dx });
       });
     this.requestRender();
   }
@@ -121,6 +139,9 @@ export class EffectsLayer implements MapOverlay {
 
   draw(ctx: CanvasRenderingContext2D, v: MapView): void {
     if (!this.visible) return;
+    if (v.reducedEffects) {
+      this.glows.length = this.particles.length = this.texts.length = this.ripples.length = 0;
+    }
     const now = performance.now();
     const u = v.dpr;
     const width = Math.round(v.mapWidth);
@@ -134,8 +155,11 @@ export class EffectsLayer implements MapOverlay {
     const px = Math.max(1, v.scale);
     for (const g of this.glows) {
       const t = (now - g.t0) / GLOW_MS;
-      ctx.fillStyle = `rgba(${g.rgb}, ${(0.75 * (1 - t) ** 2).toFixed(3)})`;
-      for (const i of g.pixels) {
+      const rim = Math.max(0, 1 - (now - g.t0) / EDGE_MS);
+      ctx.fillStyle = `rgba(${g.rgb}, ${(g.local ? 0.84 : 0.51) * (1 - t) ** 2})`;
+      if (rim) ctx.beginPath();
+      for (let n = 0; n < g.pixels.length; n++) {
+        const i = g.pixels[n];
         const x = i % width;
         const y = (i - x) / width;
         for (const k of v.copies) {
@@ -143,7 +167,23 @@ export class EffectsLayer implements MapOverlay {
           const sy = v.offsetY + y * v.scale;
           if (off(sx, sy, px)) continue;
           ctx.fillRect(sx, sy, px + 0.5, px + 0.5);
+          if (!rim || !g.edges[n]) continue;
+          const r = sx + v.scale;
+          const b = sy + v.scale;
+          if (g.edges[n] & 1) { ctx.moveTo(sx, sy); ctx.lineTo(r, sy); }
+          if (g.edges[n] & 2) { ctx.moveTo(r, sy); ctx.lineTo(r, b); }
+          if (g.edges[n] & 4) { ctx.moveTo(r, b); ctx.lineTo(sx, b); }
+          if (g.edges[n] & 8) { ctx.moveTo(sx, b); ctx.lineTo(sx, sy); }
         }
+      }
+      if (rim) {
+        ctx.lineCap = "round";
+        ctx.lineWidth = (g.local ? 4 : 2.5) * u;
+        ctx.strokeStyle = `rgba(${g.rgb}, ${0.55 * rim})`;
+        ctx.stroke();
+        ctx.lineWidth = (g.local ? 1.8 : 1.1) * u;
+        ctx.strokeStyle = `rgba(255,248,202,${rim * (g.local ? 1 : 0.65)})`;
+        ctx.stroke();
       }
     }
 

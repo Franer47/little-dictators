@@ -1,0 +1,99 @@
+.council-wonder {
+  padding: 8px 10px;
+  background: rgba(212, 176, 98, 0.08);
+  border-left: 2px solid var(--gold);
+  display: grid;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.council-wonder strong { color: var(--gold-bright); }
+.council-wonder .boosted { color: #a6da91; }
+
+.council-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.council-options .gp-btn {
+  justify-content: center;
+  padding: 7px 4px;
+}
+
+.council-tabs {
+  grid-template-columns: repeat(2, 1fr);
+  border-bottom: 1px solid rgba(212, 176, 98, 0.25);
+}
+
+.council-tabs button {
+  color: var(--ink);
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.council-tabs button[aria-pressed="true"] {
+  color: var(--gold-bright);
+  border-bottom-color: var(--gold);
+}
+
+.council-vote {
+  justify-content: center;
+}
+
+.council-vote:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.council-estates tbody tr:nth-child(odd) :is(th, td) {
+  border: 0;
+}
+
+.council-estates td.estate-reasons {
+  text-align: left;
+  font-size: 11px;
+  color: rgba(241, 232, 212, 0.74);
+  padding-top: 0;
+}
+
+.council-estates .support { color: #a6da91; }
+.council-estates .opposed { color: #ffa692; }
+
+.council-note {
+  color: rgba(241, 232, 212, 0.78);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.council-goods {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.council-goods :is(td, th) {
+  padding: 4px;
+  border-bottom: 1px solid rgba(212, 176, 98, 0.15);
+}
+
+.council-goods th:first-child {
+  text-align: left;
+  text-transform: capitalize;
+}
+
+.council-effect,
+.council-goods thead {
+  font-size: 11.5px;
+  color: var(--gold-bright);
+}
+
+.council-goods .short td:last-child {
+  color: #ffa692;
+  font-weight: 700;
+}

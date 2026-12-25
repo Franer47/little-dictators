@@ -9,11 +9,13 @@
 // public/data/eras/<era>-sim.json ("ai").
 
 import { capitalOf } from "./armies.ts";
+import { considerReforms } from "./reforms.ts";
 import type { BuildingSpec } from "./simData.ts";
 import type { World } from "./world.ts";
 
 export function aiThink(w: World, id: number): void {
   w.touch(id);
+  considerReforms(w, id);
   build(w, id);
   recruit(w, id);
   alliances(w, id);
@@ -131,22 +133,27 @@ function revoltRegion(w: World, id: number, share: number): number[] {
   return out;
 }
 
-/** How much a nation wants the next level of a building: its needs, character and the player's paint. */
+/** How much a nation wants another site: its needs, character and the player's paint. */
 function want(w: World, id: number, b: BuildingSpec): number {
   const s = w.sheets[id - 1];
   const st = s.stats;
-  const level = w.live[id - 1].buildings[b.id] ?? 0;
+  const live = w.live[id - 1];
+  const count = (live.buildings[b.id] ?? 0) + live.building.filter((p) => p.id === b.id).length;
   const ideology = s.ideologies[0]?.id ?? "";
   const gov = w.nations[id - 1].nation.results.government?.sliceId ?? "";
   const foodUse = st.population.value / Math.max(1, st.food.value);
   const atWar = w.warsOf(id).length > 0;
   let score = 1;
+  if (!count && w.markets[id - 1]?.wonder?.site === b.id) score += 4;
   switch (b.id) {
     case "farm":
       score += foodUse > 0.8 ? 4 : foodUse > 0.5 ? 1.5 : 0;
       break;
     case "market":
       score += st.trade.value / 30 + (ideology === "mercantile" || gov === "merchant-republic" ? 2 : 0);
+      break;
+    case "mine":
+      score += w.markets[id - 1]?.jobs.idle ? 4 : 0.5;
       break;
     case "workshop":
       score += 1 + st.development.value / 40;
@@ -167,22 +174,24 @@ function want(w: World, id: number, b: BuildingSpec): number {
       score += st.stability.value < 40 ? 3 : st.popularity.value < 40 ? 1.5 : 0;
       break;
   }
-  if (id === w.mineId && w.paintedOn(id, 3) && ["farm", "market", "workshop", "school"].includes(b.id)) score += 1.5;
-  return (score * (0.75 + w.rng.next() * 0.5)) / (1 + level);
+  if (id === w.mineId && w.paintedOn(id, 3) && ["farm", "market", "mine", "workshop", "school"].includes(b.id)) score += 1.5;
+  return (score * (0.75 + w.rng.next() * 0.5)) / (1 + count);
 }
 
 function build(w: World, id: number): void {
   const l = w.live[id - 1];
   const s = w.sheets[id - 1];
   const reserve = (Math.max(0, s.stats.upkeep.value) * w.sim.ai.buildReserve) / 12;
+  // An explicit player order has first claim on available revenue.
+  if (l.buildQueue?.length || l.building.length >= w.buildSlots(id)) return;
   const options = w.sim.buildings
     .map((b) => ({ b, score: want(w, id, b) }))
     .sort((a, c) => c.score - a.score);
   for (const { b } of options) {
-    if (w.whyCantBuild(id, b)) continue;
+    if (w.buildBlock(id, b)) continue;
     if (l.treasury - w.buildCost(id, b) < reserve) continue;
     w.startBuilding(id, b);
-    return;
+    if (l.building.length >= w.buildSlots(id)) break;
   }
 }
 
@@ -206,7 +215,7 @@ function recruit(w: World, id: number): void {
   if (s.stats.stability.value < rules.minStability) return;
   // It orders what's missing; the queue raises them a few a month while it can pay (see World.workQueues).
   const queued = l.recruitQueue ?? 0;
-  const missing = Math.floor((target - troops) / rules.size) - queued;
+  const missing = Math.floor((target - troops) / w.divisionSize(id)) - queued;
   if (missing > 0) l.recruitQueue = queued + Math.min(missing, ai.maxOrder);
 }
 

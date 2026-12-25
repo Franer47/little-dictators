@@ -3,12 +3,13 @@
 // this file only runs the show.
 
 import "@fontsource/press-start-2p/400.css";
-import "@fontsource/luckiest-guy/400.css";
 import "@fontsource/vt323/400.css";
 import "./wheel.css";
 import { describeOutcome, generateName, type Nation, type WheelOutcome } from "../../game/nation.ts";
 import { createRng, type Rng } from "../../game/random.ts";
 import { NationRoller, type SpinKind, type Step } from "../../game/roller.ts";
+import { isRequested, requestWonder, REROLLS, rerollNation } from "../../game/reroll.ts";
+import { wonderBadge, wonderPicker } from "./wonder.ts";
 import { resultGroups, spinWheel, type Slice, type Wheel, type WheelData } from "../../game/wheels.ts";
 import { loadPref, savePref } from "../prefs.ts";
 import { Confetti } from "./confetti.ts";
@@ -18,7 +19,7 @@ import { WheelSounds, type SoundStyle } from "./sound.ts";
 import { TAU, angleToShow, fractionAtPointer, sliceAt, sliceEdges, ticksPassed, type WheelView } from "./wheelView.ts";
 import type { LandRoom } from "../../game/room.ts";
 import { compactNumber } from "../../game/numbers.ts";
-import { escapeHtml, flagPlaceholder, formatText, hideTips, hoverTips, nationChart, outcomeTip, skullIcon, speakerIcon } from "../uiBits.ts";
+import { escapeHtml, nationFlag, formatText, hideTips, hoverTips, nationChart, outcomeTip, skullIcon, speakerIcon } from "../uiBits.ts";
 
 type Style = SoundStyle;
 type Phase = "ready" | "spinning" | "landing" | "result" | "final";
@@ -64,7 +65,7 @@ const easeInOutSine = (t: number): number => -(Math.cos(Math.PI * t) - 1) / 2;
 class WheelScreen {
   private readonly data: WheelData;
   private readonly text: (key: string, vars?: Record<string, string | number>) => string;
-  private rng: Rng;
+  private readonly rng: Rng;
   private style: Style = loadPref<string>("wheelStyle", "gameshow") === "retro" ? "retro" : "gameshow";
   private fast = loadPref<boolean>("wheelFast", false);
   private sounds = new WheelSounds(loadPref("muted", false));
@@ -72,7 +73,7 @@ class WheelScreen {
   private views: Partial<Record<Style, WheelView>> = {};
 
   /** The spin-by-spin rules (src/game/roller.ts), and the spin on screen now. */
-  private roller: NationRoller;
+  private readonly roller: NationRoller;
   private shown: Step;
   /** Where the spin in progress will land. */
   private pending: Slice | null = null;
@@ -178,7 +179,7 @@ class WheelScreen {
         </section>
         <aside class="ws-card">
           <div class="card-head">
-            ${flagPlaceholder(this.text(this.opts.color ? "flagColor" : "flagSoon"), this.opts.color)}
+            ${nationFlag(this.text(this.opts.color ? "flagColor" : "flagSoon"), this.opts.color)}
             <div class="card-titles">
               <div class="card-kicker">${t("cardTitle")}</div>
               <div class="card-name-row">
@@ -186,6 +187,11 @@ class WheelScreen {
                 <button type="button" class="card-reroll" title="${t("reroll")}" aria-label="${t("reroll")}">${diceIcon()}</button>
               </div>
             </div>
+          </div>
+          <div class="ws-wonder" aria-live="polite"></div>
+          <div class="card-credit" aria-live="polite">
+            <strong>${escapeHtml(this.text("reviewNote", { n: REROLLS }))}</strong>
+            <span></span>
           </div>
           <div class="card-rows">
             ${resultGroups(this.data)
@@ -199,6 +205,7 @@ class WheelScreen {
                         <span class="row-name">${escapeHtml(w.resultName ?? w.name)}</span>
                         <span class="row-value">${t("cardEmpty")}</span>
                         <span class="row-est"></span>
+                        <button class="row-retry" type="button" aria-label="${escapeHtml(this.text("retryWheel", { name: w.name }))}" title="${escapeHtml(this.text("retryWheel", { name: w.name }))}">↻</button>
                       </li>`,
                     )
                     .join("")}</ol>
@@ -209,7 +216,6 @@ class WheelScreen {
           </div>
           <div class="card-final">
             <button type="button" class="card-continue"></button>
-            <button type="button" class="card-restart">${t("startOver")}</button>
           </div>
         </aside>
       </main>`;
@@ -236,7 +242,9 @@ class WheelScreen {
       name: q(".card-name"),
       reroll: q(".card-reroll"),
       cont: q(".card-continue"),
-      restart: q(".card-restart"),
+      credits: q(".card-credit strong"),
+      notice: q(".card-credit span"),
+      wonder: q(".ws-wonder"),
     };
     this.rows = this.data.wheels.map((w) => root.querySelector<HTMLElement>(`.card-rows li[data-wheel="${CSS.escape(w.id)}"]`)!);
     root.append(this.confetti.canvas);
@@ -277,12 +285,36 @@ class WheelScreen {
     this.el.name.addEventListener("click", () => this.rename());
     this.el.reroll.addEventListener("click", () => this.rerollName());
     this.el.cont.addEventListener("click", () => this.finish());
-    this.el.restart.addEventListener("click", () => this.startOver());
+    this.el.wonder.addEventListener("click", e => {
+      if (!(e.target as Element).closest("button") || !this.nation || this.closed) return;
+      hideTips();
+      const picker = wonderPicker(this.data, this.nation.results.wonder, id => {
+        const next = requestWonder(this.data, this.nation!, id);
+        if (!next) return;
+        this.nation = next;
+        this.fillRow(this.rows.find(row => row.dataset.wheel === "wonder")!, next.results.wonder);
+        this.el.wonder.innerHTML = wonderBadge(next.results.wonder);
+        this.el.wonder.querySelector("button")!.focus();
+        this.el.notice.textContent = "Request accepted. Your rerolls are unchanged.";
+      });
+      this.root.append(picker);
+      picker.showModal();
+    });
+    this.rows.forEach((row) => {
+      const button = row.querySelector<HTMLButtonElement>(".row-retry")!;
+      // The row also handles clicks and key presses for its pinned tooltip.
+      button.addEventListener("keydown", (e) => e.stopPropagation());
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.retryWheel(row.dataset.wheel!);
+      });
+    });
 
     // Point at a result on the card (or tab to it) to see what it means and its odds.
     hoverTips(this.el.card, ".card-rows li.filled", (li) => {
       const outcome = (this.nation?.results ?? this.roller.results)[li.dataset.wheel ?? ""];
-      return outcome ? outcomeTip(outcome, this.data.text.tipOdds ?? "Odds: {chance}") : null;
+      if (!outcome) return null;
+      return outcomeTip(outcome, isRequested(outcome) ? "Chosen by request" : this.data.text.tipOdds ?? "Odds: {chance}");
     });
 
     new ResizeObserver(() => this.resize()).observe(this.el.wheel);
@@ -394,6 +426,9 @@ class WheelScreen {
       dot.classList.toggle("current", i === step.index);
     });
     this.rows.forEach((row, i) => row.classList.toggle("current", i === step.index));
+    if (this.el.rows.scrollHeight > this.el.rows.clientHeight) {
+      this.rows[step.index].scrollIntoView({ block: "nearest" });
+    }
     // The rare wheel keeps the dark look; anything else lifts it.
     this.root.classList.toggle("doom", step.kind === "rare");
     if (step.kind !== "rare") this.showSkull(false);
@@ -447,7 +482,7 @@ class WheelScreen {
   private onKey = (e: KeyboardEvent): void => {
     if (this.closed || e.repeat || this.root.classList.contains("waiting")) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest("input, textarea, button, [contenteditable]")) return;
+    if (target?.closest("input, textarea, button, dialog, [contenteditable]")) return;
     if (e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") {
       e.preventDefault();
       this.sounds.unlock();
@@ -683,7 +718,7 @@ class WheelScreen {
   private fillRow(row: HTMLElement, outcome: WheelOutcome): void {
     const { main, sub } = describeOutcome(outcome);
     row.querySelector(".row-value")!.textContent = main;
-    row.querySelector(".row-est")!.textContent = sub;
+    row.querySelector(".row-est")!.textContent = outcome.wheelId === "ability" ? outcome.blurb ?? sub : sub;
     row.classList.toggle("rare", !!outcome.rare);
     row.classList.toggle("golden", !!outcome.golden || !!outcome.estimate?.boost);
     row.classList.toggle("none", !!outcome.none);
@@ -756,6 +791,7 @@ class WheelScreen {
   private reveal(): void {
     const nation = this.roller.nation(this.opts.mapName);
     this.nation = nation;
+    this.el.card.querySelector(".flag-frame")!.outerHTML = nationFlag(this.text("flagColor"), this.opts.color, nation);
     this.root.classList.remove("doom", "golden");
     this.showSkull(false);
     if (this.data.chart) this.el.chart.innerHTML = nationChart(this.data.chart, nation.record.chart, this.text("chartTitle"));
@@ -763,6 +799,10 @@ class WheelScreen {
     const before = card.getBoundingClientRect();
     this.phase = "final";
     this.root.classList.add("final");
+    this.el.rows.scrollTop = 0;
+    this.el.credits.textContent = this.text("reviewCount", { n: REROLLS });
+    this.el.notice.textContent = this.text("reviewHint");
+    this.el.wonder.innerHTML = wonderBadge(nation.results.wonder);
     this.rows.forEach((row) => row.classList.remove("current"));
     (this.el.name as HTMLButtonElement).disabled = false;
     const after = card.getBoundingClientRect();
@@ -850,33 +890,38 @@ class WheelScreen {
     input.addEventListener("blur", () => close(true));
   }
 
-  private startOver(): void {
-    this.sounds.click(this.style);
-    this.timers.forEach(clearTimeout);
-    this.timers = [];
-    this.confetti.clear();
-    this.rng = createRng();
-    this.roller = new NationRoller(this.data, this.rng, this.opts.room);
-    this.pickLabels = [];
-    this.nation = null;
-    this.root.classList.remove("final", "doom", "golden");
-    this.el.chart.innerHTML = "";
-    const name = this.el.name as HTMLButtonElement;
-    name.textContent = this.text("cardEmpty");
-    name.disabled = true;
-    this.rows.forEach((row) => {
-      row.classList.remove("filled", "flash", "rare", "golden", "none");
-      row.removeAttribute("tabindex");
-      row.querySelector(".row-value")!.textContent = this.text("cardEmpty");
-      row.querySelector(".row-est")!.textContent = "";
+  private retryWheel(id: string): void {
+    if (!this.nation || this.phase !== "final" || this.closed) return;
+    const before = this.nation;
+    const next = rerollNation(this.data, before, id, this.opts.room);
+    if (!next) return;
+    hideTips();
+    this.nation = next;
+    if (id === "wonder") this.el.wonder.innerHTML = wonderBadge(next.results.wonder);
+    this.el.card.querySelector(".flag-frame")!.outerHTML = nationFlag(this.text("flagColor"), this.opts.color, next);
+    const left = REROLLS - next.record.rerolls!.length;
+    this.el.credits.textContent = this.text("reviewCount", { n: left });
+    const old = describeOutcome(before.results[id]).main;
+    const value = describeOutcome(next.results[id]).main;
+    this.el.notice.textContent = this.text(old === value ? "retrySame" : "retryChange", {
+      name: next.results[id].resultName, old, value,
     });
-    this.showWheel();
+    if (next.name !== before.name) this.scrambleName(next.name, 500);
+    if (this.data.chart) this.el.chart.innerHTML = nationChart(this.data.chart, next.record.chart, this.text("chartTitle"));
+    for (const row of this.rows) {
+      const key = row.dataset.wheel!;
+      const prev = describeOutcome(before.results[key]);
+      const curr = describeOutcome(next.results[key]);
+      if (id === key || curr.main !== prev.main || curr.sub !== prev.sub) this.fillRow(row, next.results[key]);
+      row.querySelector<HTMLButtonElement>(".row-retry")!.disabled = !left;
+    }
   }
 
   private finish(): void {
     if (!this.nation || !this.mapLoaded || this.closed) return;
     hideTips();
     this.closed = true;
+    this.timers.forEach(clearTimeout);
     this.sounds.click(this.style);
     window.removeEventListener("keydown", this.onKey);
     window.removeEventListener("resize", this.drawStars);

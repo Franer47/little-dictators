@@ -1,7 +1,33 @@
 # Little Dictators
 
-A browser game where you spin wheels to create nations on a pixel map of the world,
-then watch (and nudge) them grow, ally and fight. See [DESIGN.md](DESIGN.md) for the plan.
+A browser strategy game set in 1444–1836. Roll a nation, choose its homeland
+and guide its economy, diplomacy and armies as settlements grow around new jobs.
+See [DESIGN.md](DESIGN.md) for the long-term plan.
+
+## Play the campaign preview
+
+Start the local version below. Select **New campaign**, choose Earth or New continents
+and press **Start campaign**.
+Use **Spin the rest** for a quick start. You can still reroll three categories.
+Choose land, press **Fill the world** and press **Space** to let time pass.
+Check **Council** for scarce goods, **Build** for projects and the nation card
+for the condition that activates your ability. Zoom in to see towns. **Save game**
+updates the same browser slot as the annual autosave.
+
+Switch between **Banners**, **Political** and **Terrain** on the bottom toolbar.
+Press **Home** to find your country, **F** to fit the world and **H** to hide or
+restore the panels. Open **Rankings** to find a country by name or sort by area,
+GDP, population or army size. Select a row to centre the camera on that country.
+Use **Settings** to choose layers, news, compact controls and reduced effects.
+These preferences persist across campaigns in the same browser.
+
+Above the map controls, select the activity bar for construction, queued orders,
+training, votes and research. Choose a project or click **Locate** in **Build**
+to centre the map on its worksite. The gold ring fills during construction.
+Zoom closer to separate nearby sites. Hover a building or army to inspect it.
+In the **Chronicle**, choose **Yours** for domestic events and select a row with
+an arrow to visit the place where it happened. Brush previews show the influence
+cost before you paint. Stripes mark the land covered by an order.
 
 ## Play online
 
@@ -18,86 +44,91 @@ You need [Node.js](https://nodejs.org) (LTS).
 ```bash
 npm install      # once, downloads the tools
 npm run dev      # starts the game at http://localhost:5173
+npm test         # includes a 392-year campaign on a small test map
+npm run build    # type-check and produce a static build in dist/
 ```
 
-The game opens on a start screen (alpha): pick a map and press **Start** (or Enter, or
-double-click a map). To pick another map, reload the page. Then you create your nation on
-the wheel (below) while the map loads in the background.
+Pick a map in the campaign atlas and press **Start campaign**, or double-click the map.
+All three Earth sizes share the small Earth preview. Choose **New continents**
+to generate a 1500 × 833 world with its own coastlines, mountain ranges and
+rivers. **Shuffle** changes the numeric seed. Reuse it to play on the same
+geography with different nations. Continue restores that geography from the
+versioned map ID in the save.
+
+For reproducible testing, `?map=atlas&seed=123` seeds both terrain and rolls.
+Use `?map=atlas1-123` to fix just the world. The terrain generator lives in
+`src/map/atlas.ts`. When changing its output, allocate a new generator version
+and retain the earlier version to keep saved borders on the right land.
 
 ## Creating a nation: the wheel (beta)
 
-![The game show wheel](docs/wheel-gameshow.jpg)
+The default **Brass** wheel has a calibrated rim and compass rose. **Retro pixel**
+is also available. You can change the style between spins.
 
-The game starts in **1500**, and every wheel fits that time: kingdoms, sultanates,
-khanates and merchant republics, no juntas or GDP talk. One big wheel is spun once per
-question, **11 spins** in this order:
+The campaign opens in **1444**. Starting income and density estimates use the original circa-1500 data.
+There are **18 founding categories**. Choose **Spin the rest** at any time
+to jump to review. A category can take several draws.
 
-1. **Government**: Feudal Monarchy, Elected Monarchy, Sultanate, Khanate, Imperial
-   Bureaucracy, Merchant Republic, Noble Republic, City-State, Theocracy, Knightly Order,
-   Tribal Confederation, Chiefdom, Despot Rule, Warlord Rule, Regency, and a **rare pull**
-   (below).
-2. **Land size**: a range, then the exact area in km² (never more than 800,000 km², about
-   2.25× Germany), with a comparison such as "≈ the size of Portugal". Most nations are
-   modest to large (60,000–360,000 km², about 2 in 3 rolls); very big and very small lands
-   are rare (360,000+ km²: 12%, under 25,000 km²: 10%).
-3. **Population density**: Empty … Crowded, then the exact people per km². **Population =
-   land × density**, so a tiny land can never hold millions of people.
-4. **Wealth**: Very poor … Very rich, then the exact output per person.
-   **GDP = population × output per person**, in today's dollars.
-5. **Bonus resources**: spun **3 times**, never the same one twice (grain, iron, silk,
-   spices, furs…). Other resources will come from the land itself later.
-6. **Ideology**: Traditionalist, Expansionist, Trade-minded, Fanatical, Humanist,
-   Isolationist, Militarist, Reformist, Honour-bound, Tolerant, Seafaring, Scholarly,
-   Pragmatic, and a **rare pull**.
-7. **History**: one story card, e.g. "Recent civil war", "Former empire", "Golden age".
-8. **Stability**: Collapsing … Rock solid.
-9. **Popularity**: Hated … Revered.
-10. **Bonus spin**: slices like "Seeks revenge", "Mandatory enlistment", "Open borders" or
-    "Patron of the arts". Each sits at a spot on the nation chart (below); the nearer it is
-    to the nation's dot, the bigger its slice.
-11. **Golden spin**: first a golden chance wheel. The closer the nation's dot is to a
-    corner of the chart, the bigger the chance (up to 60%; about 1 nation in 14 wins). Then
-    a gold wheel: half of it doubles something (land, people or wealth, and everything
-    that follows from it, even past the usual limits), half is 4 traits for the nation's
-    corner ("Wants to become rich", "A world police officer", "Ruthless to others", "Has
-    insane conquering ambitions"…).
+| Draws | Results | What to look for |
+|---|---|---|
+| 1–4 | Government, national identity, culture and religion | Government and identity shape institutions. Culture influences names. Faith is recorded for future politics. |
+| 5–7 | Land, population density, starting development | Area × density gives the population estimate. Multiply by output per person for GDP. Placement adjusts these estimates to the land you actually get. |
+| 8–10 | Economy, three distinct resources, military tradition | A specialist economy has trade-offs. A household guard costs more per soldier than a levy. |
+| 11–14 | Society, history, national talent, weakness | Society sets initial stability. Your earlier results affect the odds of each talent. |
+| 15–17 | Unique ability, destiny, golden spin | Abilities have activation conditions. Destiny influences popularity. The golden chance depends on where the country sits on the nation chart. |
+| 18 | National wonder | Keep the spin or use **Take a request** for a preset premise. A request costs no rerolls and is recorded on the card. |
 
-On the number wheels (land, density, wealth) the second spin's slices show what you'd get
-(e.g. "1.4M" people or "$4.2B"), so you can see the numbers add up.
+### National wonders
 
-**Rare pulls**: Government and Ideology each have one thin black slice with red edges and
-no label, 1.5% of the wheel. Landing on it is "something terrible for the whole world": the
-screen darkens, the wheel's centre turns into a skull, and a dark wheel picks one of 7
-rare results: governments Eternal Republic, Absolute Monarchy, Stratocracy, Necrocracy,
-Syndicalist Federation, Oligarchic Republic, Monastic State; ideologies Eternalism,
-Ultranationalism, Satanism, Syndicalism, Sacred Nation, Divine Imperialism,
-Apocalypticism. A nation gets at most one rare pull (once it has one, the other wheel's
-black slice is gone), so about 3% of nations get one.
+Each new country gets one wonder, with equal odds. The effect is nationwide.
+The landmark follows the centre of the country, and a matching building anywhere
+inside the borders strengthens it. Gain or lose the last such site in a treaty
+and the effect changes immediately. Existing saves keep their original countries.
 
-![A rare pull](docs/rare-pull.jpg)
+| Wonder | Stronger with | Benefit | Cost |
+|---|---|---|---|
+| Mega Factory | Iron mine | Two tool batches per iron batch, then three. Extra output rewards reliable iron supply and tool exports. | 20% more grain demand and 50% more iron capacity to fill |
+| Bread Volcano | Farm | 60% more grain, then 100% | Stability target falls by 10 |
+| Infinite Library | School | 60% faster learning, then 100% | 25% higher administration costs |
+| Walking Wall | Fort | 25 more defence, then 40 | 20% higher soldier costs |
+| Sky Harbour | Market | 25 more trade, then 40, with extra GDP from up to two partners | 20% higher administration costs |
+| Clockwork Nation | Workshop | New projects take two thirds of the usual time, then half, rounded up | 50% more tool demand |
 
-**The nation chart**: every result pushes the nation's dot left (liberal, democratic,
-peaceful) or right (nationalist, dictatorship), and down (miserable) or up (a good life).
-The finished card and the creation record show where it ended up.
+Try `?map=earth&seed=2009` and use **Spin the rest** for a small industrial
+country with iron and craft guilds. Compare the wonder in **Council** before
+and after building an iron mine. A workshop activates Master masons as well.
 
-![The bonus spin](docs/bonus-spin.jpg)
+### Founding odds
 
-The results collect on the nation card in groups (Power, Land & wealth, Story & bonuses). Point at a result (or tab to it) to see what it means and how likely it was. After the
-last spin the nation gets a name made from its government and ideology, e.g. "Sultanate of
-Al-Basra", "Iron Khanate of Kharkhorum" or "Holy Prince-Bishopric of Witenberg" (click it
-to rename, or press the dice for a new one), and **Continue to map** takes you to the map.
-The nation panel in the bottom-right corner shows the name and key results; click it for
-the **creation record** (every roll, its odds, the date and the random seed). Esc closes it.
+Government and national identity each have a 5.5% rare branch until one triggers.
+That gives roughly 10.7% of countries a rare founding result before rerolls.
+The separate ability wheel uses the following distribution.
 
-![The finished nation card](docs/nation-card-1500.jpg)
+| Ability | Chance | Condition | Extra strength |
+|---|---:|---|---|
+| Hearth oath | 30% | Own a farm | Grain estates |
+| Master masons | 28% | Own a workshop | Craft guilds |
+| Hidden roads | 22% | Be at war | Town watch |
+| Mirror school | 13% | Own a school | Officer schools |
+| Phoenix pact | 5% | Be in debt | Public banks |
+| Veil of souls | 2% | Be at war | Mass levy |
 
-For now this is cosmetic: the results are stored and shown but don't change the game yet,
-and nothing is saved when you reload.
+A matching economy or tradition doubles the ability's effect while it is active.
+Hover a result to see details. Click the country name to edit it. Choose **Continue
+to map** when ready. Open the country's card on the map to review its founding record.
+
+**Review your nation.** After the last spin, you have three optional rerolls for the
+whole card. Click ↻ next to any category to try it again. One reroll replaces the
+whole category, including the exact number, all resource picks or the golden chance.
+The result may repeat. Linked figures and dependent odds are recalculated, while
+unrelated wheels keep their draws. The same rules apply after **Spin the rest**.
+Changing the name is free. The creation record stores the initial seed and the
+sequence of rerolled categories.
 
 | Action | Input |
 |---|---|
 | Spin / next wheel | **Spin** button, Space, Enter, or click the wheel |
-| Switch look | **Retro pixel** or **Game show** (top right; remembered) |
+| Switch look | **Retro pixel** or **Brass** (top right, remembered) |
 | Sound on/off | Speaker button (remembered). Sound starts after your first click or key press. |
 | Quick spins for testing | **Skip animation** |
 | Roll every wheel that's left at once | **Spin the rest** |
@@ -112,7 +143,7 @@ Everything on the wheels is in data files, so you can change it without touching
 - **`public/data/wheels.json`** says which era the game uses (`"era": "1500"`), where each
   era's file is (`eras`), and has every word shown on the wheel screen, card and panel
   (`text`).
-- **`public/data/eras/1500.json`** has the 1500 wheels, in spin order, plus the name parts.
+- **`public/data/eras/1500.json`** has the campaign wheels in spin order and the name parts. The original dataset ID stays stable for the tuning tools.
   Later eras get their own file next to it.
 
 In an era file:
@@ -132,8 +163,7 @@ In an era file:
   corner, plus those with no `at`). `gate` adds the golden chance wheel first
   (`maxChance` in a corner, `power` = how fast it falls toward the middle). A slice's
   `"effect": { "multiply": { "land": 2 } }` doubles that result.
-- **Wheels**: `"off": true` keeps a wheel in the file without spinning it (Culture and
-  Religion are kept like this for later); `"picks": 3` spins a wheel 3 times with no
+- **Wheels**: `"off": true` keeps a wheel in the file without spinning it when disabled. `"picks": 3` spins a wheel 3 times with no
   repeats; `resultName` is what the card calls the result ("Population" for the density
   wheel).
 - **Number wheels** (with a `number` block): each slice has a `range` of `[low, high]`.
@@ -165,7 +195,7 @@ server only):
 
 ## Placing nations (the whole world)
 
-![The world filled with 925 nations](docs/world-filled.jpg)
+![Earlier prototype with 925 nations](docs/world-filled.jpg)
 
 After **Continue to map** you choose where your nation goes, **anywhere on Earth** (except
 Antarctica). Then either keep making nations yourself (**Next nation**), or press **Fill the
@@ -183,21 +213,22 @@ show each nation's **colour**, which is its flag for now.
   mouse is roughly how big the nation will get; a red cross means it can't start there
   (sea, lakes, rivers, ice or another nation).
 - The land then **grows out from that spot** in a second or two. Only the rolled land size
-  matters for now (a golden "Double land" simply means more land).
+  determines the initial target area.
 - **Next nation** goes back to the wheel for another one. The list in the top-right corner
-  shows the **top 3 nations by land plus yours** (marked "You"), under e.g. "925 nations ·
+  shows the **top 3 nations by land plus yours** (marked "You"), under e.g. "370 nations ·
   100% of the world". The arrow opens the full list (biggest first, it scrolls) and closes it
   again; it remembers your choice. Click a row, or a nation on the map, to see it in the
   corner panel. Hovering the map shows who owns the land.
-- **Fill the world** rolls and places nations until **95% of the land is taken** (or no gap
-  of 60,000 km² is left): usually 900–1,000 nations, in about 3 seconds, and you can watch the map fill
-  up ("Filling the world… 241 nations · 28%"). Coasts and riverbanks fill first, then the
+- **Fill the world** places up to 370 nations, stopping sooner at 95% land coverage or
+  when suitable gaps run out. A size bias favours larger rolls on open land during
+  automatic placement. Your own land wheel keeps its full range. The view returns to
+  your nation when Fill finishes. Coasts and riverbanks fill first, followed by
   inland gaps. Fill picks each nation's spot first and then rolls its land size for the
   free patch around it: sizes that wouldn't fit there are left off the wheel (and so are
   the two smallest, City-state and Tiny, so Fill doesn't make dot-sized nations; your own
   wheel still has them), so an island
   gets an island-sized nation while the middle of Africa, settled late, still gets big
-  ones. Then the **last 5% and the leftover bits** (small gaps, islands, slivers between
+  ones. Then the **remaining land** (small gaps, islands, slivers between
   borders) go to the nearest nations instead of to lots of tiny new ones, which spread up to 10 pixels at a time into them (across water to
   reach islands), so **every piece of land is owned** when the game starts. Fill picks colours so
   that nations that touch never share one (with 60+ nations, colours repeat elsewhere).
@@ -294,7 +325,7 @@ rivers change food, defence, trade and ships. Money is in today's US dollars.
 | | **Army** | Soldiers under arms in peacetime | Manpower × share kept under arms, but never more than army budget × income ÷ cost per soldier ("pay-capped") |
 | | **Quality** | How good each soldier is (0–100, 50 = ordinary) | Government, ideology, history (veterans, long peace), wealth, iron and horses |
 | | **Aggression** | How likely it is to start wars (0–100) | The nation chart's left–right position, ideology, history, traits like Seeks revenge or Has insane conquering ambitions |
-| Economy | **GDP** | Everything its people make in a year | Population × wealth per person |
+| Economy | **GDP** | Everything its people make in a year | Population × wealth per person, plus output from farms, markets, workshops and ports |
 | | **Income** | Taxes the state collects each year | GDP × tax rate (about 5%; government, stability, popularity, wealth) |
 | | **Upkeep** | What it spends each year | Army × cost per soldier, plus the court and officials (a share of income) |
 | | **Net** | What's left each year | Income − upkeep |
@@ -302,8 +333,8 @@ rivers change food, defence, trade and ships. Money is in today's US dollars.
 | People | **Population** | People on its land | Rolled density × the land it got |
 | | **Growth** | % per year | Birth rate (about 0.5%/yr) × the room left on the land; negative when over its food. Stability, history, traits |
 | | **Food** | How many people the land can feed, and how much is used | Plains 45 people/km², highlands 18, mountains 6, snow 3; +50% on rivers, +20% on coasts; grain, rice, fish, cattle |
-| | **Stability** | How solid the state is (0–100) | At the start: the Stability wheel (Collapsing 5 … Rock solid 95), government and traits, as a head start. Once time runs it's **earned by progress** (see below) |
-| | **Popularity** | How the people feel about the ruler (0–100) | The Popularity wheel (Hated 5 … Revered 95), plus traits; it nudges stability, taxes and recruits |
+| | **Stability** | How solid the state is (0–100) | Society, government and traits set the initial value. Once time runs, stability is **earned by progress** (see below) |
+| | **Popularity** | How the people feel about the ruler (0–100) | The Destiny wheel, plus traits; it nudges stability, taxes and recruits |
 | | **Ideology** | What the people believe, in shares | The rolled ideology is the biggest group (35% when collapsing, 75% when rock solid); the rest follow the ideologies near the nation on the chart |
 | | **Development** | How advanced it is (0–100) | Wealth, trade, cohesion, learning (Scholarly, Humanist, golden age; Burns books lowers it) and stability |
 | Land & power | **Land** | km² it got, and what kind | Plains / highlands / mountains / snow, number of pieces, how compact |
@@ -340,7 +371,7 @@ part. The roll's part fades over the first decade or two, and stability's effect
 of the sheet start at 40% of their strength and grow to full over the same years.
 
 The breakdown says what's going on, e.g. "Now 55, heading for 62 (rising) · Economy growing
-+5.0 · Well fed +3.0 · Lost a war −6.7 · Starting roll (fading) +3.1 · Temple (level 1) +4".
++5.0 · Well fed +3.0 · Lost a war −6.7 · Starting roll (fading) +3.1 · Temple ×1 +4".
 All the weights and speeds are in `"stability"` in `public/data/eras/1500-sim.json`.
 
 In a test run on a filled world, the median stability stayed around 60–65. The bottom and top
@@ -353,9 +384,43 @@ simulation needs them: defence for wars and front lines, trade for income and co
 between nations, naval reach for overseas invasions, and cohesion for revolts and
 breakaways.
 
+## Council and trade
+
+Open **Council** to set taxes and work priorities directly. Relief gives up tax income
+for popular support. High taxes do the reverse. Fields move workers into agriculture
+and Forges put more people in mines and smithies. Returning to Balanced restores
+the usual distribution. These decisions take effect immediately and persist in saves.
+
+Farmers grow grain. Miners supply iron and each batch of iron lets smiths produce one
+batch of tools. A shortage leaves smiths idle. Plains, grain, rice and farms improve
+harvests. Hills, copper, iron and mining traditions help supply iron. Building an iron
+mine raises output per miner, with a smaller gain for each extra mine. Workshops and
+guilds let smiths process more of it. Households trade surplus goods across peaceful
+borders when relations exceed −50. The market shows monthly batches, net imports
+or exports and a price index where 100 means demand is met exactly.
+
+Grain shortages reduce food capacity. Tools and exports add to base GDP, so higher
+output also generates tax revenue. These are private trades without a second payment
+to the state treasury. The panel explains each effect and lists the busiest trade routes.
+
+### Estates and reforms
+
+In **Council → Reforms**, inspect a law before calling a vote. Schools, markets
+and barracks unlock public schooling, guild charters and professional forces.
+Passing a law costs three to five months of revenue. A repeal costs one month.
+The next vote is available three years later. The country retains existing laws
+when a building changes hands.
+
+Nobles, clergy, traders, farmers and officers each have one vote. An estate votes
+yes if loyalty plus its interest in the proposed change reaches 50. Three votes
+carry the motion. Loyalty shifts gradually with taxes, work policy, investment,
+food, debt and current laws. An estate below 35 loyalty reduces the stability
+target by four points. The panel shows the current numbers and their causes.
+Other countries consider their own reforms annually under the same voting rules.
+
 ## Armies and fronts
 
-Armies work like Victoria 3's fronts. Every nation's soldiers are **divisions** of 400 troops,
+Soldiers serve in **divisions** of up to 400 troops,
 grouped into a few **armies** (about 12 divisions each, at most 6 armies). Each army is **one
 token** on the map: the nation's flag, how many divisions it has, a strength bar (green when
 full, red when worn down) and its stance on the cloth (▲ attack, ▬ hold, a shield for defend).
@@ -382,7 +447,8 @@ an army is sent somewhere else it marches there instead of jumping.
 Click an army (or **Army** on the left) to open the **Army section**: troops, divisions,
 manpower, yearly cost and quality, every army with its front and stance, and the reserve. For
 **your own** nation you can also **order divisions**: **+1**, **+5**, **+25** or **+100** new
-divisions of 400 troops (✦1 each). They go into a **queue**, and your nation raises up to 4 a
+divisions (✦1 each). Small nations recruit in smaller units, as shown above the buttons.
+Orders go into a **queue**, and your nation raises up to 4 a
 month on its own, whenever it can. The Army section shows how many are waiting and why
 (**Clear** cancels them and gives the influence back).
 
@@ -394,6 +460,16 @@ divisions on their own once a year, and lose troops in wars. Other nations' armi
 look at but not command. The numbers are in `"divisions"` in
 `public/data/eras/1500-stats.json` and `"army"` in `1500-sim.json` (army size, how many
 armies, what each stance does, militia, home guard).
+
+**Field power** combines ready soldiers, quality and morale. At equal quality and morale,
+10,000 soldiers have about 2.64 times the power of 1,000. Each army receives its share
+of national power by ready headcount, so splitting it gives no free advantage.
+Morale starts at the average of stability and popularity. Debt costs 15 points.
+Losing 1% of ready troops costs another point, up to 40. This penalty fades each month.
+The Army panel shows both morale and field power. A well-trained, motivated force that
+digs in can hold off an invasion by a much larger neighbour.
+
+Run `npx tsx --test scripts/fronts.test.ts` for the two-country combat scenarios.
 
 ![Divisions along the borders and the Army section](docs/army.jpg)
 
@@ -433,9 +509,11 @@ lists anything that looks absurd for 1500; `game.sheet(1)` is the first nation's
 
 ## Playing: time runs
 
-Once your nation is on the map the **clock** starts (paused, in January 1500): press **▶**
+Once your nation is on the map the **clock** starts (paused, in January 1444): press **▶**
 in the top strip or **Space**, and pick a speed with the buttons or keys **1–3** (×1, ×3,
-×10). A month lasts about 3.5 seconds at normal speed, so 1500 → 2000 is about six hours.
+×10). A month lasts 1.1 seconds at normal speed. The campaign runs about 86 minutes
+excluding pauses. In January 1836 the clock pauses for a summary. Choose **Keep playing**
+to continue with annual autosaves, or **Stay paused** to inspect your world.
 Every month each nation's money, people and development change, buildings get built,
 divisions train, and wars are fought. The top strip shows the date, your influence and your
 nation's numbers; the corner panel updates as time runs.
@@ -450,12 +528,24 @@ your nation is stable and its ruler is liked. Every push can be refused, with th
 
 The menu on the left:
 
-- **Build**: eight buildings (Farm, Market, Workshop, Fort, Barracks, Port, School,
-  Temple), each with 5 levels. A level costs a year of income for level 1, two years for
-  level 2 and so on, takes months to build, and gives stats (e.g. Farm +8% farming and +3%
-  birth rate per level). Pushing a building costs ✦6. Two can be built at once; if your
-  nation is busy or short of money, the building goes into a **queue** and starts by itself
-  later (**Clear** cancels the queue and gives the influence back).
+- **Build** adds individual farms, markets, workshops, forts, barracks, ports, schools
+  and temples. The first five sites of each kind give their full bonuses. After that the
+  total bonus grows more slowly, by the natural logarithm of one plus the extra count.
+  There is no nationwide limit. The panel shows the next project's marginal bonus before
+  stat limits, including earlier orders of the same kind. For example, a sixth workshop
+  adds another 4.16% of base GDP, taking the total from 30% to about 34.16%.
+  Hover GDP for the contributions to annual production.
+  Once a year, people move from the countryside to jobs at farms, workshops, ports
+  and markets. New towns can appear at those sites. Schools and temples help nearby
+  towns grow. Paint **Develop** to attract investment where you want it.
+  Zoom in for town names, then closer for resident counts. Hover **Population**
+  for the urban share and largest town. Each 10% of residents living in towns
+  adds 3% of base GDP. People moving within the country stay in the same census.
+  Everyone starts with at least two construction crews. Larger populations support
+  additional crews at 1M, 3M, 7M, 15M and so on. The project price depends on revenue,
+  workforce and the square root of the number already completed or underway.
+  Each order costs ✦6. Orders wait in a **queue** for money and a free crew and take
+  priority over automatic building. **Clear** refunds influence for orders still waiting.
 - **Army**: your armies, their fronts and stances (take command of any of them), the
   reserve, and orders for 1, 5, 25 or 100 new divisions (✦1 each) into a queue that's raised a
   few a month. New soldiers train for six months in the reserve first.
@@ -467,8 +557,16 @@ The menu on the left:
   armies at home stand there, forts go there first), **Develop** (new buildings go there first, and
   your nation builds more farms, markets, workshops and schools), **Erase** (gives back half).
 
-**Wars are fought pixel by pixel.** Every month the war score moves toward the stronger side
-(troops × army quality, defenders helped by their defence), and the armies on the fronts lose
+**Provinces** are local divisions of your country. Open **Brushes → Edit provinces**
+to pause and see the proposed borders. Select a province on the map or in the list.
+Use **Split in two** to create another province, **Paint borders** to move land into
+the selected one, or **Absorb** to merge a pair. **Rename** updates the draft.
+**Apply changes** saves it and **Cancel** discards it. Open the editor again after
+a war to see captured land assigned to nearby provinces. Redrawing these borders
+changes how sites and towns are grouped. It leaves ownership and production intact.
+
+**Wars are fought pixel by pixel.** Every month the war score reflects actual attacks
+and resistance on each front, including terrain and stance. The armies involved lose
 troops (fewer when they hold or dig in; the reserve is safe). Along every **front** (two
 enemies whose land touches, or with at most 6 pixels of sea between them) the armies there
 fight: if one side's **attacking** armies beat the other's defence (its armies there, a little
@@ -476,10 +574,13 @@ from its home armies, and some local militia), it **pushes into the other's land
 bigger its edge, the more pixels it takes, and you can watch the border creep forward through
 the month. A front with no army on it is held only by militia. Terrain slows it down (a mountain pixel costs four times a plain, highlands and
 snow twice, rivers three times, landing across the sea twice), your **Defend** paint makes
-land twice as hard to take, and your **War goal** paint is taken first. A nation fighting on
+land twice as hard to take. **War goal** paint steers a breach towards an objective.
+Armies widen the breach and close pockets as they advance. Crossing a strait
+requires a first landing before troops can spread inland. A nation fighting on
 several fronts splits its armies between them. Conquered land is yours at once, **with what's
-on it**: the same share of the loser's people as of its land, and the buildings standing there
-(buildings still being built there are lost). Take all of a nation's land and you get its
+on it**. Towns bring their residents with them. The rural population moves in proportion
+to the share of land captured. The new owner gets the buildings standing there
+including projects under construction, which keep their progress. Take all of a nation's land and you get its
 treasury too.
 
 Computer nations make peace when one side is clearly winning (score 50) or after four years.
@@ -487,7 +588,8 @@ Computer nations make peace when one side is clearly winning (score 50) or after
 **Make peace** (or eight years pass), and the Wars panel says what peace now would give.
 Everyone keeps the land they hold; on top of that, from a score of 20 the loser pays
 **tribute** (10% of its income for 10 years, half that to the winner's allies), and a nation
-under a quarter of the winner's size is **taken whole** from a score of 90. Allies join each
+under a quarter of the winner's size surrenders connected territory from a score of 90.
+Separate islands and enclaves without a shared front stay with their owner. Allies join each
 other's defensive wars. The Wars panel lists your **recent treaties**, and the Wars button
 shows how many wars you're in. A nation that loses all its land has **fallen** ("X has fallen
 to Y"); if it's yours you can keep watching or pick another nation to guide.
@@ -512,8 +614,10 @@ to Y"); if it's yours you can keep watching or pick another nation to guide.
 
 The numbers are in `"ai"` in `public/data/eras/1500-sim.json`.
 
-**On the map**, every war has crossed swords at the middle of its front (big and red when
-it's yours), and the armies stand on the fronts they were sent to.
+**On the map**, crossed swords mark a breach, contested shore or shared border.
+Click the opponent's flag above the map to visit the fighting. The score belongs to
+that war and the area shows your own land gains minus losses in its battles this month.
+Use **›** to switch wars. When the opposing sides have no front the flag opens **Wars**.
 
 **Animations** keep the map moving between the monthly ticks, at any speed:
 
@@ -522,7 +626,7 @@ it's yours), and the armies stand on the fronts they were sent to.
 - Every battle has a small **bar** under its swords showing who's winning. Each month it
   **flashes** with sparks and smoke, the armies there **lunge** at each other, and for your
   own battles (or the nation whose Army section is open) the troops each side lost **float
-  up** in its colour.
+  up** in its colour. At higher speeds nearby ticks combine into a single loss count per side.
 - **Ripples** spread from where something happened: a war declared (red, at the defender's
   capital), a peace signed (white), a nation fallen (dark), one of your buildings finished
   (gold).
@@ -546,6 +650,27 @@ All the numbers (clock speed, influence, building costs and effects, what comput
 do, war and peace rules) are in **`public/data/eras/1500-sim.json`**, with notes in plain
 words.
 
+### Automatic discoveries
+
+Open **Build → Discoveries** to see the next technique in each field, the
+estimated year at today's pace, and a dated list of permanent benefits.
+The same 24 techniques are available to every state. Each technique needs
+its predecessor and has an earliest starting year. Every month, progress
+reflects development, schools and local activity.
+
+| Field | What helps |
+|---|---|
+| Agriculture | Farms and grain production per resident |
+| Industry | Workshops and domestic tool production relative to demand |
+| Commerce | Markets, ports and active trading partners |
+| Military | Forts, barracks and wartime experience |
+
+Discoveries automatically change the relevant statistics. Existing stat caps
+apply. World news reports your discoveries and the first state to adopt each
+technique. Save files include progress and adoption dates. A breakaway state
+inherits its parent’s knowledge. Saves from before this feature begin with
+empty records. The costs, dates and effects live in `src/sim/discoveries.ts`.
+
 ## Controls
 
 | Action | Input |
@@ -560,6 +685,17 @@ words.
 | Map info (what's under the mouse) and the controls | the ⓘ button, bottom left |
 
 ## Map edges
+
+Zoom in to four screen pixels per tile for smooth political boundaries. Curves
+follow the centres of neighbouring cells and preserve the underlying ownership
+grid. Outlines cross the east–west seam, and the selected border has a gold
+edge. Open **ⓘ** and choose **Simple borders and fewer effects** to use the
+original raster boundaries and hide battle particles, ripples and conquest glow.
+The setting is remembered. Battle markers remain visible.
+
+National flags use the country's map colour. Culture and religion determine
+the pattern, government determines the emblem, and ideology determines the
+ink. The emblem gains a gold rim for a golden founding result.
 
 The Earth wraps east–west: keep panning right and you come back around from the left,
 like in Hearts of Iron. It doesn't wrap north–south: at the furthest zoom the map's

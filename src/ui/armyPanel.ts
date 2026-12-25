@@ -5,10 +5,9 @@
 // be looked at only. The rules are in src/sim/armies.ts.
 
 import "./armyPanel.css";
-import type { DivisionRules } from "../game/army.ts";
 import { compactNumber } from "../game/numbers.ts";
 import type { StatSheet } from "../game/stats.ts";
-import type { Stance } from "../sim/armies.ts";
+import type { Stance, fieldStrength } from "../sim/armies.ts";
 import { escapeHtml } from "./uiBits.ts";
 import { icon } from "./icons.ts";
 
@@ -34,7 +33,8 @@ export interface ArmyPanelInfo {
   /** Influence points one division costs. */
   influenceCost?: number;
   sheet: StatSheet;
-  rules: DivisionRules;
+  size: number;
+  force: ReturnType<typeof fieldStrength>;
   armies: ArmyRow[];
   reserve: { divisions: number; training: number; troops: number };
   /** The nation's enemies (fronts its armies can go to). */
@@ -108,7 +108,7 @@ export function showArmyPanel(next: ArmyPanelInfo | null): void {
     panel.hidden = true;
     return;
   }
-  const { sheet, rules } = next;
+  const { sheet, size, force } = next;
   const n = (v: number): string => compactNumber(Math.round(v), next.suffixes);
   const money = (v: number): string => (v < 0 ? "−$" : "$") + compactNumber(Math.abs(Math.round(v)), next.suffixes);
   const s = sheet.stats;
@@ -148,13 +148,13 @@ export function showArmyPanel(next: ArmyPanelInfo | null): void {
 
   const each = next.influenceCost ?? 0;
   const orders = [1, 5, 25, 100]
-    .map((c) => `<button type="button" class="ap-btn${c === 1 ? " primary" : ""}" data-act="order" data-count="${c}" title="Order ${c} new ${c === 1 ? "division" : "divisions"} of ${n(rules.size)} troops${each ? ` for ✦${c * each}` : ""}">${c === 1 ? icon("swords") : ""}+${c} <small>${each ? `✦${c * each}` : ""}</small></button>`)
+    .map((c) => `<button type="button" class="ap-btn${c === 1 ? " primary" : ""}" data-act="order" data-count="${c}" title="Order ${c} new ${c === 1 ? "division" : "divisions"} of ${n(size)} troops${each ? ` for ✦${c * each}` : ""}">${c === 1 ? icon("swords") : ""}+${c} <small>${each ? `✦${c * each}` : ""}</small></button>`)
     .join("");
   const queue = next.queue?.waiting
     ? `<div class="ap-queue"><span>${icon("clock")}</span><p></p><button type="button" class="ap-btn small" data-act="clear" title="Cancel the divisions still waiting (the influence comes back)">Clear</button></div>`
     : "";
   const orderBox = next.mine
-    ? `<div class="ap-kicker ap-section">Order divisions <small>(${n(rules.size)} troops each)</small></div>
+    ? `<div class="ap-kicker ap-section">Order divisions <small>(${n(size)} troops each)</small></div>
       <div class="ap-actions">${orders}</div>
       ${queue}`
     : "";
@@ -169,13 +169,17 @@ export function showArmyPanel(next: ArmyPanelInfo | null): void {
       <button type="button" class="ap-close" data-act="close" aria-label="Close" title="Close (Esc)">×</button>
     </header>
     <div class="ap-summary">
+      <div title="Soldiers who have finished training"><span>Ready troops</span><b>${n(force.ready)}</b></div>
+      <div title="Training and equipment, out of 100"><span>Quality</span><b>${Math.round(s.armyQuality.value)}</b></div>
+      <div title="Average of stability and popularity, minus 15 in debt. Recent casualties reduce morale until troops recover."><span>Morale</span><b>${force.morale}/100</b></div>
+      <div class="ap-power" title="Power before terrain and orders. Extra troops have diminishing returns. Dividing a force between armies preserves its total power."><span>Field power</span><b>${n(force.power)}</b></div>
       <div><span>Troops</span><b>${n(troops)}</b></div>
       <div><span>Divisions</span><b>${divisions}</b></div>
       <div><span>Manpower</span><b>${n(s.manpower.value)}</b></div>
       <div><span>Cost/yr</span><b>${money(cost)}</b></div>
-      <div><span>Quality</span><b>${Math.round(s.armyQuality.value)}</b></div>
       <div><span>Net/yr</span><b class="${s.net.value < 0 ? "down" : "up"}">${money(s.net.value)}</b></div>
     </div>
+    <p class="ap-morale">Morale from stability and popularity${force.inDebt ? " · −15 debt" : ""}${force.fatigue >= 0.5 ? ` · −${Math.round(force.fatigue)} recent losses` : ""}</p>
     ${next.message ? `<p class="ap-message ${next.message.ok ? "ok" : "no"}"></p>` : ""}
     ${orderBox}
     <div class="ap-kicker ap-section">Armies</div>

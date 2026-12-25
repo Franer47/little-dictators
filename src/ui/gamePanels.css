@@ -194,6 +194,33 @@
   opacity: 0.6;
 }
 
+.gp-work-tabs,
+.gp-learning > div:first-child {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.gp-work-tabs .gp-btn { flex: 1; justify-content: center; }
+.gp-work-tabs + .gp-b-cost { margin: 0; }
+
+.gp-learning {
+  padding: 8px;
+  border-inline-start: 2px solid #bb9a58;
+  background: #fff1cf0a;
+  line-height: 1.45;
+}
+
+.gp-learning > div:first-child { color: #b8cabb; font-size: 11px; }
+.gp-learning progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 3px 0;
+  accent-color: var(--gold-bright);
+}
+
 .gp-b-name {
   font-weight: 700;
 }
@@ -204,8 +231,8 @@
 }
 
 .gp-b-cost {
-  font-size: 11px;
-  color: rgba(241, 232, 212, 0.55);
+  font-size: 11.5px;
+  color: rgba(241, 232, 212, 0.78);
 }
 
 .gp-threat {
@@ -222,26 +249,29 @@
   color: var(--up);
 }
 
-.gp-dots {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: 4px;
-  vertical-align: middle;
+.gp-works {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  background: rgba(212, 176, 98, 0.09);
+  border-radius: 7px;
 }
 
-.gp-dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid rgba(212, 176, 98, 0.6);
+.gp-works b, .gp-site-count {
+  color: var(--gold-bright);
 }
 
-.gp-dots i.on {
-  background: var(--gold);
+.gp-site-count {
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
 }
 
-.gp-dots i.going {
-  background: repeating-linear-gradient(45deg, var(--gold) 0 2px, transparent 2px 4px);
+.gp-building .gp-btn:disabled {
+  cursor: default;
 }
 
 .gp-war {
@@ -433,6 +463,8 @@
 
 /* World news, bottom left above the title. */
 #event-feed {
+  max-height: max(68px, calc(100dvh - 518px));
+  overflow-y: auto;
   position: fixed;
   left: 12px;
   bottom: 64px;
@@ -449,6 +481,23 @@
 
 #event-feed[hidden] {
   display: none;
+}
+
+body:has(#game-panel:not([hidden]), #army-panel:not([hidden])) #event-feed {
+  visibility: hidden;
+}
+
+#event-feed, #game-panel, #army-panel, .np-stats, .np-record-body, .nl-rows, .nb-items {
+  scrollbar-color: #8e794e transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 650px) {
+  #side-menu button { padding: 3px 2px; }
+  #side-menu .ic { width: 22px; height: 22px; }
+  #side-menu { max-height: calc(100dvh - 128px); overflow: auto; }
+  #event-feed { left: 88px; }
 }
 
 .ef-head {
@@ -622,6 +671,10 @@
 
 .gd-box {
   display: grid;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  scrollbar-color: #8e794e transparent;
+  scrollbar-width: thin;
   gap: 10px;
   width: min(420px, calc(100vw - 32px));
   padding: 20px 22px;
@@ -768,7 +821,8 @@
 }
 
 .gd-box.howto {
-  width: min(520px, calc(100vw - 32px));
+  width: min(610px, calc(100vw - 32px));
+  font-size: 14px;
   text-align: left;
 }
 

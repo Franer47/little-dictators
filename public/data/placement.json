@@ -27,13 +27,14 @@
   },
 
   "fill": {
-    "about": "The 'Fill' button rolls and places new nations until 'percent' of the region's land is owned, or no gap is left with room for a nation of at least 'minArea' km² (or after maxNations nations or maxAttempts tries). Then the leftover land (small islands, slivers between borders) goes to the nearest nations: each spreads 'absorbSteps' pixels into it at a time (across water too, to reach islands), repeated while that still takes land; far-off islands then go to the nearest nation. For speed, Fill looks over the free land once per batch of nations: about one nation per 'batchArea' km² of free land (up to 40 at a time on an empty world, one at a time near the end). Fill picks each nation's spot first and then rolls its land size for the free patch of land around it: sizes bigger than that patch shrink or go (like the land wheel's 'room' rule, but local), so an island gets an island-sized nation while the middle of a continent, settled late, still gets big ones. Fill also leaves land sizes under 'smallestRoll' km² (City-state, Tiny) off its nations' wheel, so it doesn't make dot-sized nations; your own wheel still has them.",
+    "about": "The 'Fill' button rolls and places new nations until 'percent' of the region's land is owned, or no gap is left with room for a nation of at least 'minArea' km² (or after maxNations nations or maxAttempts tries). Then the leftover land (small islands, slivers between borders) goes to the nearest nations: each spreads 'absorbSteps' pixels into it at a time (across water too, to reach islands), repeated while that still takes land; far-off islands then go to the nearest nation. For speed, Fill looks over the free land once per batch of nations: about one nation per 'batchArea' km² of free land (up to 40 at a time on an empty world, one at a time near the end). Fill picks each nation's spot first and then rolls its land size for the free patch of land around it: sizes bigger than that patch shrink or go (like the land wheel's 'room' rule, but local), so an island gets an island-sized nation while the middle of a continent, settled late, still gets big ones. Fill also leaves land sizes under 'smallestRoll' km² (City-state, Tiny) off its nations' wheel, so it doesn't make dot-sized nations; your own wheel still has them. 'sizeBias' weights each available slice by its typical area raised to this power, so an open continent supports large states while small islands still get local ones.",
     "percent": 95,
-    "minArea": 2000,
-    "maxNations": 3000,
+    "minArea": 25000,
+    "maxNations": 370,
+    "sizeBias": 3.5,
     "maxAttempts": 6000,
     "absorbSteps": 10,
-    "batchArea": 1000000,
+    "batchArea": 1600000,
     "smallestRoll": 25000
   },
 
@@ -53,11 +54,12 @@
   },
 
   "colors": {
-    "about": "Each nation's colour (its flag for now), used in this order. Picked to stand out from the terrain and from each other.",
+    "about": "Alternating warm and cool atlas inks, shared by heraldic flags and territory.",
     "list": [
-      "#e6194b", "#4363d8", "#f58231", "#911eb4", "#ffe119", "#f032e6", "#008080", "#9a6324",
-      "#800000", "#6a3d9a", "#b15928", "#bcf60c", "#fabebe", "#e6beff", "#aaffc3", "#ffd8b1",
-      "#808000", "#3cb44b", "#ff6f91", "#5b2c6f", "#c0392b", "#1abc9c", "#2e4053", "#d35400"
+      "#b44450", "#5586ae", "#dfa454", "#7b6296", "#4e9b89", "#d98673", "#5875a0", "#b99963",
+      "#984469", "#6ea3ac", "#c57146", "#748454", "#917ab2", "#57937b", "#d5ad70", "#974b41",
+      "#789cba", "#b87394", "#3c7f89", "#c59e3c", "#7f6d94", "#db8c5e", "#6f9c67", "#a85d63",
+      "#546d98", "#bd8750", "#9d7a93", "#508876", "#dba3a0", "#57859d", "#8f5f49", "#9da16a"
     ]
   }
 }

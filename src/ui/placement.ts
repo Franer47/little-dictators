@@ -26,10 +26,13 @@ import { closeNationPanel, landText, showNationPanel, updateNationPanelStats } f
 import { initNationBar, setNationBarHidden, showNationBar } from "./nationBar.ts";
 import { showArmyPanel } from "./armyPanel.ts";
 import { findBorders, sortAround, type Borders } from "../game/army.ts";
-import { capitalOf, divisionsOf, enemiesOf } from "../sim/armies.ts";
+import { capitalOf, divisionsOf, enemiesOf, fieldStrength } from "../sim/armies.ts";
 import { findFronts, middleOf } from "../sim/fronts.ts";
 import { EffectsLayer, type BattleMark, type RippleKind } from "../render/effectsLayer.ts";
+import { WonderLayer, wonderAnchor } from "../render/wonderLayer.ts";
+import { SettlementLayer } from "../render/settlementLayer.ts";
 import { WorldLayer } from "../render/worldLayer.ts";
+import { MapInspector } from "./mapInspector.ts";
 import { World, type TickResult } from "../sim/world.ts";
 import type { SimData } from "../sim/simData.ts";
 import { saveGame, type GameSave } from "../sim/save.ts";
@@ -39,7 +42,8 @@ import { labelSpots, mapName } from "../game/labels.ts";
 import { ArmyLayer, type ArmyToken } from "../render/armyLayer.ts";
 import { LabelLayer } from "../render/labelLayer.ts";
 import { escapeHtml } from "./uiBits.ts";
-import { loadPref, savePref } from "./prefs.ts";
+import { heraldry } from "./heraldry.ts";
+import { mapDisplay } from "../render/mapDisplay.ts";
 
 /** A nation on the map. */
 export interface PlacedNation {
@@ -96,14 +100,16 @@ export class Placement {
   private paintLayer: PaintLayer;
   /** Buildings on the map (under the flags) and war swords (over them). */
   private worldLayer: WorldLayer;
+  readonly inspector: MapInspector;
   private warLayer: WorldLayer;
   private worldSeed: number;
   /** Where flags can stand (worked out again only when the land or the Defend paint changes). */
   private borders: Borders | null = null;
   /** Land changed hands since the names and flag positions were last worked out. */
   private mapDirty = false;
-  /** Conquered pixels being drawn a few at a time through the month (one list per conqueror). */
-  private creep: { owner: number; pixels: number[]; done: number; start: number; ms: number }[] = [];
+  /** One reveal per front so two simultaneous attacks can progress together. */
+  private creep: { owner: number; from: number; pixels: number[]; done: number; start: number; ms: number }[] = [];
+  private creepRequest = 0;
   /** The nation whose Army section is open (0 = closed), its selected army and the last answer. */
   private army: { nation: number; selected: number | null; message: { ok: boolean; text: string } | null } = { nation: 0, selected: null, message: null };
   private layer: TerritoryLayer;
@@ -120,11 +126,20 @@ export class Placement {
   private note = "";
   /** While filling: how much of the region is taken (%). */
   private fillProgress = 0;
-  /** The nation list shows everything (true) or just the top 3 and yours (remembered). */
-  private listOpen = loadPref<boolean>("nationListOpen", false);
+  private listOpen = false;
+  private rankBy: "land" | "gdp" | "population" | "army" = "land";
+
+  get busy(): boolean {
+    return this.state === "filling" || this.state === "wheel";
+  }
 
   private bar = document.createElement("div");
   private list = document.createElement("aside");
+  private frontBar = document.createElement("div");
+  private locateFront = document.createElement("button");
+  private nextFront = document.createElement("button");
+  private warLocations: ReturnType<typeof findFronts>["wars"] = [];
+  private selectedWar?: number;
 
   constructor(private opts: PlacementOptions) {
     const { map, data } = opts;
@@ -141,13 +156,18 @@ export class Placement {
     this.paintLayer = new PaintLayer(map, this.world.paint);
     this.worldLayer = new WorldLayer(opts.requestRender, "buildings");
     this.warLayer = new WorldLayer(opts.requestRender, "wars");
-    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, this.armyLayer, this.effects, this.warLayer);
+    const wonders = new WonderLayer(() => this.world, () => !opts.reducedMotion && !!this.ui.speed, opts.requestRender);
+    this.labelLayer.obstacles = wonders.occupied;
+    this.labelLayer.armies = () => this.armyLayer.tokens;
+    this.worldLayer.obstacles = this.labelLayer.occupied;
+    this.inspector = new MapInspector(opts.camera, this.worldLayer, this.armyLayer);
+    opts.renderer.overlays.push(this.paintLayer, wonders, this.labelLayer, this.worldLayer, new SettlementLayer(() => this.world, this.labelLayer.occupied), this.armyLayer, this.effects, this.warLayer);
     this.build();
     const mine = (): PlacedNation | undefined => this.nations.find((n) => n.mine);
     initNationBar({
       open: () => {
         const m = mine();
-        if (m && (this.state === "idle" || this.state === "growing")) this.showNation(m.holding.id);
+        if (m && (this.state === "idle" || this.state === "growing")) this.focusNation(m.holding.id);
       },
       speed: (i) => this.ui.setSpeed(i),
     });
@@ -167,6 +187,7 @@ export class Placement {
       showNation: (id) => this.showNation(id),
       openArmy: (id) => this.openArmy(id),
       focusNation: (id) => this.focusNation(id),
+      focusAt: (at) => this.focusAt(at),
       pixelUnder: (sx, sy) => {
         const [mx, my] = this.opts.camera.screenToMap(sx, sy);
         return this.opts.map.normalize(Math.floor(mx), Math.floor(my));
@@ -182,6 +203,7 @@ export class Placement {
       save: () => void this.save(),
       requestRender: () => this.opts.requestRender(),
     });
+    opts.renderer.overlays.push(this.ui.provinceLayer);
   }
 
   private newWorld(): World {
@@ -266,7 +288,7 @@ export class Placement {
     }
     if (this.state === "idle" || this.state === "growing") {
       // An army first: it opens that nation's Army section with the army picked.
-      const flag = this.armyLayer.hit(sx, sy);
+      const flag = mapDisplay.armies && this.armyLayer.hit(sx, sy);
       if (flag) {
         this.showNation(flag.nation);
         this.openArmy(flag.nation, flag.army);
@@ -274,6 +296,12 @@ export class Placement {
       }
       const id = this.territory.ownerAt(x, y);
       if (this.ui.click(id)) return;
+      const site = mapDisplay.buildings && this.worldLayer.hitTest(sx, sy)?.[0];
+      if (site) {
+        this.showNation(site.nation);
+        this.focusAt(site.y * this.opts.map.width + site.x);
+        return;
+      }
       if (id) this.showNation(id);
     }
   }
@@ -300,7 +328,9 @@ export class Placement {
   /** Who owns pixel (x, y), for the hover info. */
   ownerName(x: number, y: number): string | null {
     const id = this.territory.ownerAt(x, y);
-    return id ? (this.nations[id - 1]?.nation.name ?? null) : null;
+    const nation = this.nations[id - 1]?.nation.name;
+    const town = this.world.live[id - 1]?.towns?.find((t) => t.at === y * this.opts.map.width + x);
+    return town ? `${town.name} · ${Math.round(town.residents).toLocaleString("en-US")} residents · ${nation}` : nation ?? null;
   }
 
   /** Why a nation can't start at (x, y), or "" if it can. */
@@ -413,15 +443,18 @@ export class Placement {
    */
   private async fill(): Promise<void> {
     if (this.state === "wheel" || this.state === "filling") return;
+    this.ui.setPanel(null);
     this.finishGrowth();
     this.state = "filling";
     this.opts.renderer.preview = null;
     this.update();
-    const { percent, minArea, maxNations, maxAttempts, absorbSteps, batchArea, smallestRoll } = this.opts.data.fill;
+    const { percent, minArea, maxNations, maxAttempts, absorbSteps, batchArea, smallestRoll, sizeBias } = this.opts.data.fill;
     const spotRules = { ...this.opts.data.start, minArea };
     const started = performance.now();
     let full = false;
-    let lastId = 0;
+    // Previously placed nations already have a live population. Only new land they
+    // absorb gets the founding density. Preserve all prior growth, orders and savings.
+    const previousAreas = this.world.live.map((_, i) => this.nations[i].holding.area);
     // Looking over the free land is the slow part on a big map, so one look (a survey) is used
     // for a batch of nations: about one per `batchArea` km² of free land (fewer as it fills),
     // keeping each batch's nations apart. A failed spot with an old survey just takes a new one.
@@ -445,7 +478,6 @@ export class Placement {
       }
       this.pending = pending;
       const placed = this.place(spot[0], spot[1], "fill")!;
-      lastId = placed.holding.id;
       batch.push(placed.holding);
       batchLeft--;
       fresh = false;
@@ -480,14 +512,13 @@ export class Placement {
       const pocket = this.territory.pocketAt(start);
       // Fill leaves out the smallest land sizes (city-states, tiny lands): on a full world they
       // only make dot-sized nations. Your own wheel still has them.
-      const room = { region: this.regionName, left: pocket, taken: 0, biggestGap: pocket, smallest: smallestRoll };
+      const room = { region: this.regionName, left: pocket, taken: 0, biggestGap: pocket, smallest: smallestRoll, sizeBias };
       const pending: Pending = { nation: rollNation(this.opts.wheels, this.opts.mapName, createRng(this.nextSeed()), room), color: "" };
       const target = rolledArea(pending.nation);
       const x = start % this.opts.map.width;
       if (this.territory.roomAt(start, target) >= Math.min(minArea, target)) {
         this.pending = pending;
         const placed = this.place(x, (start - x) / this.opts.map.width, "fill")!;
-        lastId = placed.holding.id;
         batch.push(placed.holding);
         batchLeft--;
         fresh = false;
@@ -510,22 +541,33 @@ export class Placement {
       const share = Math.round(this.territory.ownedShare(this.region) * 100);
       console.log(`Fill: ${this.nations.length} nations, ${share}% of ${this.regionName}, in ${Math.round(performance.now() - started)} ms`);
     }
+    previousAreas.forEach((area, i) => {
+      const { nation, holding } = this.nations[i];
+      const rolledPeople = nation.results[this.opts.stats.inputs.people]?.estimate?.value ?? 0;
+      const added = holding.area - area;
+      if (added > 0 && holding.rolledArea > 0) this.world.live[i].population += added * rolledPeople / holding.rolledArea;
+    });
     const filled = performance.now();
     this.refreshStats();
     if (import.meta.env.DEV) console.log(`Stats for ${this.nations.length} nations: ${Math.round(this.statsMs)} ms (fill itself ${Math.round(filled - started)} ms)`);
     this.pending = null;
     this.state = "idle";
     this.note = "";
-    if (lastId) this.showNation(lastId);
+    if (this.world.alive(this.world.mineId)) this.focusNation(this.world.mineId);
     this.update();
     this.opts.requestRender();
   }
 
   private clear(): void {
     if (this.state === "wheel" || this.state === "filling") return;
+    this.ui.setPanel(null);
     this.growth = null;
+    this.stopWaves();
     this.territory.clear();
     this.layer.clear();
+    this.frontBar.hidden = true;
+    this.listOpen = false;
+    this.selectedWar = undefined;
     this.nations.length = 0;
     this.ui.setSpeed(0);
     this.world = this.newWorld();
@@ -570,7 +612,7 @@ export class Placement {
     const t0 = performance.now();
     this.refreshDivisions(true);
     const spots = labelSpots(map, this.territory.owner, this.nations.length);
-    this.labelLayer.set(this.nations.map((n, i) => ({ text: this.world.alive(i + 1) || !this.world.live[i] ? mapName(n.nation.name) : "", spot: spots[i] })));
+    this.labelLayer.set(this.nations.map((n, i) => ({ text: this.world.alive(i + 1) || !this.world.live[i] ? mapName(n.nation.name) : "", spot: spots[i], country: n })));
     if (import.meta.env.DEV && this.nations.length > 50) console.log(`Armies (${this.armyLayer.tokens.length}) and names: ${Math.round(performance.now() - t0)} ms`);
     this.opts.requestRender();
   }
@@ -583,15 +625,15 @@ export class Placement {
     // Armies stand on the front they were sent to; the map marks each war there.
     const fronts = findFronts(this.opts.map, this.territory, w);
     this.armyLayer.tokens = this.armyTokens(fronts.byPair);
-    this.warLayer.wars = fronts.wars;
+    this.warLocations = this.warLayer.wars = fronts.wars;
     // Battles: where each one is, and a bar for who's winning.
     this.battleAt.clear();
     const battles: BattleMark[] = [];
     const colorOf = (id: number): string => this.nations[id - 1]?.color ?? "#888";
     for (const b of w.battles) {
       const px = [...(fronts.byPair.get(b.a * 65536 + b.d) ?? []), ...(fronts.byPair.get(b.d * 65536 + b.a) ?? [])];
-      if (!px.length) continue;
-      const at = middleOf(this.opts.map, px);
+      if (!px.length && b.at === undefined) continue;
+      const at = b.at ?? middleOf(this.opts.map, px);
       this.battleAt.set(`${b.a}-${b.d}`, at);
       const lean = 0.5 + (b.winner === b.a ? b.edge : b.winner === b.d ? -b.edge : 0) / 2;
       battles.push({ x: at % this.opts.map.width, y: Math.floor(at / this.opts.map.width), colorA: colorOf(b.a), colorD: colorOf(b.d), lean, mine: b.a === w.mineId || b.d === w.mineId });
@@ -615,9 +657,13 @@ export class Placement {
     w.live.forEach((l, i) => {
       if (!l.alive) return;
       const id = i + 1;
-      const iconOf = (b: string): string => w.buildingSpec(b)?.icon ?? "columns";
-      for (const site of l.sites) if (this.territory.owner[site.at] === id) marks.push({ x: site.at % width, y: (site.at / width) | 0, icon: iconOf(site.id), building: false, mine: id === mine });
-      for (const b of l.building) marks.push({ x: b.at % width, y: (b.at / width) | 0, icon: iconOf(b.id), building: true, mine: id === mine });
+      for (const site of l.sites) if (this.territory.owner[site.at] === id) marks.push({
+        x: site.at % width, y: Math.floor(site.at / width), id: site.id, nation: id, building: false, mine: id === mine,
+      });
+      for (const b of l.building) {
+        marks.push({ x: b.at % width, y: Math.floor(b.at / width), id: b.id, nation: id, building: true,
+          mine: id === mine, monthsLeft: b.monthsLeft, progress: b.monthsTotal ? Math.max(0, 1 - b.monthsLeft / b.monthsTotal) : undefined });
+      }
     });
     this.worldLayer.buildings = marks;
     if (this.army.nation) this.renderArmy();
@@ -632,7 +678,6 @@ export class Placement {
     const w = this.world;
     const { map } = this.opts;
     const width = map.width;
-    const size = this.opts.stats.divisions.size;
     const mine = w.mineId;
     const show = new Set<number>();
     if (this.showAllArmies) w.live.forEach((l, i) => l.alive && show.add(i + 1));
@@ -648,6 +693,7 @@ export class Placement {
     for (const id of show) {
       const l = w.live[id - 1];
       if (!l?.alive) continue;
+      const size = w.divisionSize(id);
       // Armies grouped by where they stand: each front, or home (the border).
       const groups = new Map<number, typeof l.armies>();
       for (const a of l.armies ?? []) {
@@ -700,6 +746,9 @@ export class Placement {
 
   /** After a month passed: repaint land that changed hands, then the numbers and screens. */
   private afterTick(r: TickResult): void {
+    const mine = this.world.mineId;
+    const mineChanged = r.changedPixels.some(i => this.territory.owner[i] === mine || this.layer.shownOwner(i) === mine)
+      || r.events.some(e => e.kind === "peace" && e.nations.includes(mine));
     if (r.changedPixels.length) {
       this.creepIn(r.changedPixels);
       this.paintLayer.update(r.changedPixels);
@@ -710,14 +759,15 @@ export class Placement {
     // On a big map (the 6000-wide one) that look takes a few hundred ms, as does the stat
     // survey the month itself does every third month, so there it comes the month after, not
     // in the same frame.
-    const mine = this.world.mineId;
-    const mineChanged = r.changedPixels.some((i) => this.territory.owner[i] === mine) || r.events.some((e) => e.kind === "peace" && e.nations.includes(mine));
     const refreshMonth = this.territory.pixelScale > 1 ? 1 : 0;
     if (this.mapDirty && (mineChanged || this.world.month % 3 === refreshMonth)) {
       this.mapDirty = false;
       this.refreshMap();
       this.updateList();
-    } else this.refreshDivisions();
+    } else {
+      this.refreshDivisions();
+      if (this.listOpen && this.world.month % 3 === 0) this.updateList();
+    }
     this.updateNationBar();
     this.refreshShownPanel();
     this.animateMonth(r);
@@ -737,7 +787,8 @@ export class Placement {
       const x = at % width;
       const y = Math.floor(at / width);
       const near = [b.a, b.d].some((id) => id === mine || id === this.army.nation);
-      this.effects.clash(x, y, [{ amount: b.lostA, color: colorOf(b.a) }, { amount: b.lostD, color: colorOf(b.d) }], near);
+      this.effects.clash(b.a * 65536 + b.d, x, y,
+        [{ amount: b.lostA, color: colorOf(b.a) }, { amount: b.lostD, color: colorOf(b.d) }], near, this.ui.speed > 1);
       this.armyLayer.lungeAt(b.a, b.d, x, y);
       this.armyLayer.lungeAt(b.d, b.a, x, y);
     }
@@ -759,37 +810,67 @@ export class Placement {
     this.creep = [];
     const speed = this.ui?.speed ?? 0;
     const clock = this.opts.sim.clock;
-    // Spread over the whole month, so the border keeps moving instead of jumping.
-    const ms = speed ? (clock.msPerMonth / clock.speeds[speed - 1]) * 0.97 : 0;
-    if (!ms || this.opts.reducedMotion) {
+    // Peace signed while paused still plays once. Reduced motion is immediate.
+    const ms = speed ? (clock.msPerMonth / clock.speeds[speed - 1]) * 0.9 : 540;
+    if (this.opts.reducedMotion) {
       this.layer.reveal(pixels);
       return;
     }
-    // One list per conqueror, in the order it took them (front first).
-    const byOwner = new Map<number, number[]>();
-    for (const i of pixels) {
-      const o = this.territory.owner[i];
-      if (!byOwner.has(o)) byOwner.set(o, []);
-      byOwner.get(o)!.push(i);
-    }
     const start = performance.now();
-    for (const [owner, list] of byOwner) this.creep.push({ owner, pixels: list, done: 0, start, ms });
-    requestAnimationFrame(this.creepFrame);
+    const byFront = new Map<number, number[]>();
+    for (const i of new Set(pixels)) {
+      const owner = this.territory.owner[i];
+      const from = this.layer.shownOwner(i);
+      if (owner === from) continue;
+      const key = owner * 65536 + from;
+      let list = byFront.get(key);
+      if (!list) {
+        list = [];
+        byFront.set(key, list);
+        this.creep.push({ owner, from, pixels: list, done: 0, start, ms });
+      }
+      list.push(i);
+    }
+    if (!this.creepRequest) this.creepRequest = requestAnimationFrame(this.creepFrame);
+  }
+
+  private stopWaves(): void {
+    cancelAnimationFrame(this.creepRequest);
+    this.creepRequest = 0;
+    this.creep = [];
+    this.effects.reset();
   }
 
   private creepFrame = (now: number): void => {
+    this.creepRequest = 0;
+    const { map } = this.opts;
+    const mine = this.world.mineId;
+    let changed = false;
     for (const c of this.creep) {
-      const upTo = Math.min(c.pixels.length, Math.ceil(((now - c.start) / c.ms) * c.pixels.length));
+      const t = Math.max(0, Math.min(1, (now - c.start) / c.ms));
+      const eased = t * (0.5 + t * (1.5 - t));
+      const upTo = Math.ceil(eased * c.pixels.length);
       if (upTo > c.done) {
         this.layer.reveal(c.pixels, c.done, upTo);
-        // The newly taken land glows in its conqueror's colour for a moment.
-        this.effects.glow(c.pixels.slice(c.done, upTo), this.nations[c.owner - 1]?.color ?? "#ffffff");
+        const next = c.pixels.slice(c.done, upTo);
+        const facing = (x: number, y: number) => {
+          const p = map.normalize(x, y);
+          return p && this.layer.shownOwner(p[1] * map.width + p[0]) === c.from;
+        };
+        const edges = Uint8Array.from(next, (i) => {
+          const x = i % map.width;
+          const y = Math.floor(i / map.width);
+          return (facing(x, y - 1) ? 1 : 0) | (facing(x + 1, y) ? 2 : 0)
+            | (facing(x, y + 1) ? 4 : 0) | (facing(x - 1, y) ? 8 : 0);
+        });
+        this.effects.glow(next, this.nations[c.owner - 1]?.color ?? "#ffffff", edges, c.owner === mine || c.from === mine);
         c.done = upTo;
+        changed = true;
       }
     }
     this.creep = this.creep.filter((c) => c.done < c.pixels.length);
-    this.opts.requestRender();
-    if (this.creep.length) requestAnimationFrame(this.creepFrame);
+    if (changed) this.opts.requestRender();
+    if (this.creep.length) this.creepRequest = requestAnimationFrame(this.creepFrame);
   };
 
   /** After a push (build, recruit, war…): the same, without a month passing. */
@@ -811,19 +892,36 @@ export class Placement {
   /** The corner panel's numbers, if it shows a nation. */
   private refreshShownPanel(): void {
     const sheet = this.shownId ? this.sheets[this.shownId - 1] : undefined;
-    if (sheet) updateNationPanelStats(sheet, this.opts.stats);
+    const holding = this.territory.holding(this.shownId);
+    if (sheet && holding) {
+      const land = landText({ rolled: holding.rolledArea, target: holding.targetArea, actual: holding.area }, this.opts.wheels);
+      updateNationPanelStats(sheet, this.opts.stats, this.world.markets[this.shownId - 1]?.wonder, land);
+    }
   }
 
   /** Moves the camera to a nation (e.g. from the news) and opens it. */
-  private focusNation(id: number): void {
+  focusNation(id: number): void {
+    if (this.busy) return;
     const h = this.territory.holding(id);
     if (!h?.pixels.length) return;
     const { map, camera } = this.opts;
-    const i = h.pixels[Math.floor(h.pixels.length / 2)];
+    const i = wonderAnchor(h.pixels, map.width, map.wraps);
     const x = i % map.width;
     this.cameraMove?.stop();
-    this.cameraMove = tweenCamera(camera, { x: x + 0.5, y: (i - x) / map.width + 0.5, zoom: Math.max(camera.zoom, 4) }, 700, this.opts.requestRender);
+    this.cameraMove = tweenCamera(camera, { x: x + 0.5, y: (i - x) / map.width + 0.5, zoom: Math.max(camera.zoom, 4) }, this.opts.reducedMotion ? 0 : 650, this.opts.requestRender);
     this.showNation(id);
+  }
+
+  /** Visit a particular construction site or event, even after a change of owner. */
+  private focusAt(at: number): void {
+    const { map, camera, reducedMotion, requestRender } = this.opts;
+    if (this.busy || !Number.isInteger(at) || at < 0 || at >= map.terrain.length) return;
+    let x = at % map.width + 0.5;
+    if (map.wraps) x -= Math.round((x - camera.x) / map.width) * map.width;
+    this.cameraMove?.stop();
+    this.inspector.locate(at);
+    this.cameraMove = tweenCamera(camera, { x, y: Math.floor(at / map.width) + 0.5, zoom: Math.max(camera.zoom, 13) },
+      reducedMotion ? 0 : 440, requestRender);
   }
 
   /** You guide nation `id` now (after yours fell). */
@@ -842,7 +940,7 @@ export class Placement {
   /** Saves the game in the browser (every year, and when the page closes). */
   async save(): Promise<boolean> {
     const mine = this.nations.find((n) => n.mine);
-    if (!mine || !this.world.live.length) return false;
+    if (!mine || !this.world.live.length || this.state === "filling") return false;
     const save: GameSave = {
       version: 1,
       savedAt: new Date().toISOString(),
@@ -859,6 +957,7 @@ export class Placement {
 
   /** Continues a saved game: the land, the nations and the running world. */
   restore(save: GameSave): void {
+    this.stopWaves();
     this.territory.restore(save.owner, save.nations);
     this.nations.length = 0;
     save.nations.forEach((n, k) => {
@@ -890,6 +989,7 @@ export class Placement {
   /** Opens nation `id`'s Army section (0 closes it), optionally with an army picked. */
   private openArmy(id: number, select: number | null = null): void {
     this.army = { nation: id, selected: select, message: null };
+    document.querySelector('[data-open="army"]')?.classList.toggle("on", !!id);
     this.armyLayer.selected = id && select !== null ? { nation: id, army: select } : null;
     // Its armies show on the map while the section is open.
     this.refreshDivisions();
@@ -907,9 +1007,10 @@ export class Placement {
     }
     const w = this.world;
     const l = w.live[id - 1];
-    const size = this.opts.stats.divisions.size;
+    const size = w.divisionSize(id);
     const answer = (d: { ok: boolean; reason: string }): void => {
       this.army.message = { ok: d.ok, text: d.reason };
+      this.ui.toast(d.reason, d.ok);
       this.afterPush();
       this.renderArmy();
     };
@@ -925,7 +1026,8 @@ export class Placement {
       mine: !!placed.mine,
       influenceCost: this.opts.sim.influence.costs.recruit,
       sheet,
-      rules: this.opts.stats.divisions,
+      size,
+      force: fieldStrength(w, id),
       armies,
       reserve: { divisions: reserve.length, training: reserve.filter((d) => d.training > 0).length, troops: reserve.reduce((t, d) => t + d.troops, 0) },
       enemies: enemiesOf(w, id).map((e) => ({ id: e, name: w.name(e) })),
@@ -962,8 +1064,41 @@ export class Placement {
     const inf = this.opts.sim.influence;
     const perMonth = sheet ? inf.perMonth + inf.perStability * sheet.stats.stability.value + inf.perPopularity * sheet.stats.popularity.value : 0;
     const clock = { date: w.dateText(), speed: this.ui?.speed ?? 0, speeds: this.opts.sim.clock.speeds, influence: w.influence, perMonth };
-    showNationBar(mine && sheet && w.alive(mine.holding.id) ? { name: mine.nation.name, color: mine.color, sheet, data: this.opts.stats, clock } : null);
+    showNationBar(mine && sheet && w.alive(mine.holding.id) ? { nation: mine.nation, name: mine.nation.name, color: mine.color, sheet, data: this.opts.stats, clock } : null);
     this.ui?.setVisible(!!mine && !this.bar.hidden);
+    this.updateFrontBar();
+  }
+
+  /** Only count the player's own gains and losses in this war this month. */
+  private updateFrontBar(): void {
+    const w = this.world;
+    const id = w.mineId;
+    const wars = id ? w.warsOf(id) : [];
+    this.frontBar.hidden = !wars.length || !w.alive(id) || this.bar.hidden;
+    if (this.frontBar.hidden) return;
+    const index = Math.max(0, wars.findIndex(war => war.id === this.selectedWar));
+    const war = wars[index];
+    this.selectedWar = war.id;
+    this.nextFront.hidden = wars.length < 2;
+    this.nextFront.textContent = `${index + 1}/${wars.length} ›`;
+    let delta = 0;
+    for (const b of w.battles) {
+      if (b.warId === war.id && (b.a === id || b.d === id)) delta += b.winner === id ? b.area : -b.area;
+    }
+    const attacking = war.attackers.includes(id);
+    const score = Math.round(attacking ? war.score : -war.score);
+    const front = this.warLocations.find(f => f.id === war.id);
+    const other = (attacking ? front?.defender : front?.attacker)
+      ?? (attacking ? war.defenders : war.attackers).find(n => w.alive(n));
+    const opponent = other && this.nations[other-1];
+    const flag = opponent ? `<svg class="realm-flag" viewBox="0 0 22 13" aria-hidden="true">${heraldry(opponent.nation, opponent.color)}</svg>` : "";
+    const area = Math.round(delta);
+    const change = area ? `${area > 0 ? "+" : ""}${area.toLocaleString("en-US")} km²` : "Holding";
+    this.locateFront.title = `${war.name} · Your land change this month in this war. ${front ? "Click to locate the front." : "No shared front. Click to open Wars."}`;
+    this.locateFront.innerHTML = `${flag}<span>${escapeHtml(other ? w.name(other) : war.name)}</span>
+      <b>Score ${score > 0 ? "+" : ""}${score}</b>
+      <strong class="${area > 0 ? "gain" : area < 0 ? "loss" : ""}">${change}</strong>
+      <i style="width:${Math.max(0, Math.min(100, 50 + score/2))}%"></i>`;
   }
 
   /** The room left in the region now, for the land wheel. */
@@ -1045,6 +1180,7 @@ export class Placement {
     if (placed) {
       const sheet = this.sheets[placed.holding.id - 1];
       showNationPanel(placed.nation, this.opts.wheels, {
+        wonder: this.world.markets[placed.holding.id - 1]?.wonder,
         color: placed.color,
         stats: sheet ? { sheet, data: this.opts.stats } : undefined,
         land: { rolled: placed.holding.rolledArea, target: placed.holding.targetArea, actual: placed.holding.area },
@@ -1075,30 +1211,80 @@ export class Placement {
     this.list.hidden = true;
     this.list.innerHTML = `
       <header>
-        <span class="nl-title">Nations</span><span class="nl-count"></span>
-        <button type="button" class="nl-toggle" aria-expanded="false"><span aria-hidden="true">▾</span></button>
+        <button type="button" class="nl-toggle" aria-expanded="false">
+          <b class="nl-title">Nations</b><small class="nl-count"></small><span aria-hidden="true">▾</span>
+        </button>
       </header>
+      <div class="nl-filter">
+        <input type="search" placeholder="Find a country" aria-label="Find a country" autocomplete="off" />
+        <select aria-label="Rank by">
+          <option value="land">Area (km²)</option><option value="gdp">GDP</option>
+          <option value="population">Population</option><option value="army">Army</option>
+        </select>
+      </div>
       <ol class="nl-rows"></ol>
       <footer>
-        <button type="button" class="nl-fill" title="Make and place nations until ${this.opts.data.fill.percent}% of ${escapeHtml(this.regionName)}'s land is taken; then the nations spread into what's left">Fill ${escapeHtml(this.regionName)}</button>
+        <button type="button" class="nl-fill" title="Create up to ${this.opts.data.fill.maxNations} nations until ${this.opts.data.fill.percent}% of ${escapeHtml(this.regionName)}'s land is taken; then the nations spread into what's left">Fill ${escapeHtml(this.regionName)}</button>
+        <button type="button" class="nl-save" title="Update the Continue slot in this browser" hidden>Save game</button>
         <button type="button" class="nl-clear" title="Remove every nation from the map">Clear</button>
       </footer>`;
-    document.body.append(this.bar, this.list);
+    this.frontBar.id = "front-bar";
+    this.frontBar.hidden = true;
+    this.nextFront.title = "Next war";
+    this.nextFront.setAttribute("aria-label", "Next war");
+    this.frontBar.append(this.locateFront, this.nextFront);
+    this.frontBar.addEventListener("click", (event) => {
+      const wars = this.world.warsOf(this.world.mineId);
+      if (!wars.length) return;
+      if (event.target === this.nextFront) {
+        const index = wars.findIndex(war => war.id === this.selectedWar);
+        this.selectedWar = wars[(index + 1) % wars.length].id;
+        this.updateFrontBar();
+      }
+      const front = this.warLocations.find(f => f.id === this.selectedWar);
+      if (!front) return this.ui.setPanel("wars");
+      this.cameraMove?.stop();
+      this.cameraMove = tweenCamera(this.opts.camera, {x: front.x + 0.5, y: front.y + 0.5, zoom: 7},
+        this.opts.reducedMotion ? 0 : 500, this.opts.requestRender);
+    });
+    document.body.append(this.bar, this.list, this.frontBar);
     this.bar.addEventListener("click", (e) => {
       const action = (e.target as HTMLElement).closest<HTMLElement>("[data-action]")?.dataset.action;
       if (action === "surprise") this.surprise();
       else if (action === "next") void this.next();
     });
     this.list.querySelector(".nl-fill")!.addEventListener("click", () => void this.fill());
-    this.list.querySelector(".nl-clear")!.addEventListener("click", () => this.clear());
+    this.list.querySelector(".nl-save")!.addEventListener("click", async () => {
+      const saved = await this.save();
+      this.ui.toast(saved ? "Saved in this browser. Choose Continue to return." : "Could not save. Check browser storage.", saved);
+    });
+    this.list.querySelector(".nl-clear")!.addEventListener("click", () => {
+      if (!this.nations.length || window.confirm("Clear every nation from this map? Unsaved progress will be lost.")) this.clear();
+    });
     this.list.querySelector(".nl-toggle")!.addEventListener("click", () => {
       this.listOpen = !this.listOpen;
-      savePref("nationListOpen", this.listOpen);
+      this.list.querySelector("input")!.value = "";
+      this.updateList();
+      if (this.listOpen) this.list.querySelector("input")!.focus();
+    });
+    this.list.querySelector("input")!.addEventListener("input", () => this.updateList());
+    this.list.querySelector("input")!.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.list.querySelector<HTMLButtonElement>(".nl-toggle")!.click();
+      } else if (e.key === "Enter") this.list.querySelector<HTMLButtonElement>(".nl-rows button")?.click();
+    });
+    const rank = this.list.querySelector("select")!;
+    rank.addEventListener("change", () => {
+      this.rankBy = rank.value as typeof this.rankBy;
       this.updateList();
     });
     this.list.querySelector(".nl-rows")!.addEventListener("click", (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
-      if (row) this.showNation(Number(row.dataset.id));
+      if (row) {
+        this.listOpen = false;
+        this.focusNation(Number(row.dataset.id));
+      }
     });
   }
 
@@ -1120,7 +1306,7 @@ export class Placement {
     } else if (this.state === "growing" && this.growth) {
       const placed = this.nations[this.growth.holding.id - 1];
       html = `<div class="pb-main">${swatch(placed.color)}<span><b>${escapeHtml(placed.nation.name)}</b> is taking its land…</span></div>`;
-    } else if (this.state === "idle") {
+    } else if (this.state === "idle" && this.territory.ownedShare(this.region) < 1) {
       const last = this.nations[this.nations.length - 1];
       const info = last
         ? `${swatch(last.color)}<span><b>${escapeHtml(last.nation.name)}</b> · Land ${escapeHtml(landText({ rolled: last.holding.rolledArea, target: last.holding.targetArea, actual: last.holding.area }, this.opts.wheels))}</span>`
@@ -1131,38 +1317,46 @@ export class Placement {
   }
 
   private updateList(): void {
-    const share = Math.round(this.territory.ownedShare(this.region) * 100);
-    this.list.querySelector(".nl-title")!.textContent = `${this.nations.length} ${this.nations.length === 1 ? "nation" : "nations"}`;
-    this.list.querySelector(".nl-count")!.textContent = `· ${share}% of ${this.regionName}`;
-    const km = (v: number): string => Math.round(v).toLocaleString("en-US");
-    // Biggest first. Closed, the list shows only the top 3 and your own nation.
-    const byLand = [...this.nations].sort((a, b) => b.holding.area - a.holding.area || a.holding.id - b.holding.id);
-    const shortList = byLand.slice(0, 3);
-    const mine = byLand.find((n) => n.mine);
-    if (mine && !shortList.includes(mine)) shortList.push(mine);
-    const canOpen = byLand.length > shortList.length;
-    const open = this.listOpen && canOpen;
-    const toggle = this.list.querySelector<HTMLButtonElement>(".nl-toggle")!;
-    toggle.hidden = !canOpen;
-    toggle.setAttribute("aria-expanded", String(open));
-    toggle.title = open ? "Show only the top 3 and your nation" : `Show all ${byLand.length} nations`;
-    toggle.setAttribute("aria-label", toggle.title);
+    const owned = this.territory.ownedShare(this.region);
+    const share = Math.round(owned * 100);
+    const live = this.nations.filter(n => n.holding.pixels.length);
+    const mine = live.find(n => n.mine);
+    const count = live.length;
+    const open = this.listOpen && count > 0 && !this.busy;
+    const full = owned >= 1 && !!mine && this.state === "idle";
     this.list.classList.toggle("open", open);
-    this.list.querySelector(".nl-rows")!.innerHTML = (open ? byLand : shortList)
-      .map((n, i) => {
-        const gap = !open && n === mine && byLand.indexOf(n) > i ? " gap" : "";
-        const short = n.holding.area < n.holding.targetArea * 0.995;
-        const title = short ? `${km(n.holding.area)} km² of ${km(n.holding.rolledArea)} km² rolled (boxed in)` : `${km(n.holding.area)} km²`;
-        return `<li data-id="${n.holding.id}" class="${n.holding.id === this.shownId ? "selected" : ""}${gap}" title="${escapeHtml(title)}">
-          <span class="nl-swatch" style="background:${escapeHtml(n.color)}"></span>
-          <span class="nl-name">${escapeHtml(n.nation.name)}</span>${n.mine ? '<span class="nl-you">You</span>' : ""}
-          <span class="nl-area${short ? " short" : ""}">${km(n.holding.area)}</span>
-        </li>`;
-      })
-      .join("");
-    (this.list.querySelector(".nl-fill") as HTMLButtonElement).disabled = this.state === "wheel" || this.state === "filling";
+    this.list.classList.toggle("full", full);
+    const toggle = this.list.querySelector<HTMLButtonElement>(".nl-toggle")!;
+    toggle.disabled = !count || this.busy;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.title = open ? "Close world rankings" : "Search and rank countries";
+    this.list.querySelector(".nl-title")!.textContent = open ? "World rankings" : `${count} ${count === 1 ? "nation" : "nations"}`;
+    this.list.querySelector(".nl-count")!.textContent = open ? `${count} nations` : full ? "Rankings" : `${share}% settled`;
+    const rows = this.list.querySelector<HTMLElement>(".nl-rows")!;
+    if (open) {
+      const text = this.list.querySelector("input")!.value.trim().toLowerCase();
+      const stat = (n: PlacedNation) => this.sheets[n.holding.id - 1]?.stats[this.rankBy];
+      const value = (n: PlacedNation) => this.rankBy === "land" ? n.holding.area : stat(n)?.value ?? 0;
+      live.sort((a, b) => value(b) - value(a) || a.holding.id - b.holding.id);
+      rows.innerHTML = live.map((n, i) => {
+        if (text && !n.nation.name.toLowerCase().includes(text)) return "";
+        const id = n.holding.id;
+        const number = this.rankBy === "land" ? Math.round(value(n)).toLocaleString("en-US") : stat(n)?.text ?? "—";
+        return `<li class="${id === this.shownId ? "selected" : ""}">
+          <button type="button" data-id="${id}" title="Find ${escapeHtml(n.nation.name)} on the map">
+            <small>${i + 1}</small><svg class="realm-flag" viewBox="0 0 22 13" aria-hidden="true">${heraldry(n.nation, n.color)}</svg>
+            <span class="nl-name">${escapeHtml(n.nation.name)}</span>${n.mine ? '<span class="nl-you">You</span>' : ""}
+            <b class="nl-area">${escapeHtml(number)}</b>
+          </button></li>`;
+      }).join("");
+    } else if (rows.childElementCount) rows.replaceChildren();
+    const fill = this.list.querySelector<HTMLButtonElement>(".nl-fill")!;
+    const save = this.list.querySelector<HTMLButtonElement>(".nl-save")!;
+    fill.hidden = owned >= 1 && !!mine && this.state === "idle";
+    fill.disabled = owned >= 1 || this.state === "wheel" || this.state === "filling";
+    save.hidden = !fill.hidden;
     (this.list.querySelector(".nl-clear") as HTMLButtonElement).disabled = this.state === "filling";
-    this.list.querySelector(".nl-rows li.selected")?.scrollIntoView({ block: "nearest" });
+
   }
 }
 

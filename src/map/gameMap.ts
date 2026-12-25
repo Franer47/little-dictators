@@ -1,5 +1,6 @@
 import { TERRAIN_BY_COLOR, Terrain, colorKey } from "./terrain.ts";
 import type { MapProjection } from "./projection.ts";
+import { ATLAS_HEIGHT, ATLAS_WIDTH, generateAtlas } from "./atlas.ts";
 
 export interface MapMeta extends MapProjection {
   name: string;
@@ -76,6 +77,14 @@ async function loadPixels(file: string, width: number, height: number): Promise<
 
 /** Loads a map from public/maps/<name>.json, its terrain PNG and (if it has one) its heightmap. */
 export async function loadMap(name: string): Promise<GameMap> {
+  const generated = /^atlas1-(\d{1,10})$/.exec(name);
+  if (generated) {
+    const { terrain, elevation } = generateAtlas(Number(generated[1]));
+    return new GameMap({
+      name, image: "", width: ATLAS_WIDTH, height: ATLAS_HEIGHT,
+      projection: "patterson", latTop: 84, latBottom: -90, wrapX: true,
+    }, terrain, elevation);
+  }
   const meta: MapMeta = await (await fetch(`${import.meta.env.BASE_URL}maps/${name}.json`)).json();
   const size = meta.width * meta.height;
 

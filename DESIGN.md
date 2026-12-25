@@ -1,6 +1,45 @@
-# Little Dictators — Design Doc
+# Little Dictators 2.0
 
-*Living document. Last updated 2026-10-19.*
+*Design decisions, 25 December 2026. This section takes precedence over the prototype notes below. The changelog records playable work.*
+
+## Campaign
+
+The player sets policy and issues orders. People decide where to settle and what to produce. The test of a good campaign is whether a player can explain how a small polity survived a richer neighbour, what changed after a conquest and which decision they would try differently next time.
+
+- Start in January 1444. Pause for a reckoning in January 1836 and let the player continue. At 1.1 seconds per month the 4,704 months take about 86 minutes before pauses. Keep pause and three speeds.
+- Generate 200–400 states on Earth or a seeded procedural world. Match the scale of starting territory to the world. Keep small starts viable. Let the player choose where to settle after rolling.
+- State policy covers laws, diplomacy, military orders and public investment. Show the treasury cost, political opposition and likely effects before commitment. Delegate routine decisions. Never require placing every home or employer.
+- The top bar answers what changed and why. Drill down from a shortage to its local causes and the actions available. Only interrupt for a time-sensitive decision or an existential threat.
+
+## Following an advance
+
+Make the direction of conquest legible even with the panels hidden. A breach should grow from a shared edge, widen and close pockets. A strait starts with one landing. Each war needs a clear destination on the map and an area change the player can match to the land they just watched change hands. Reveal simultaneous advances together. Keep the simulation monthly and let reduced effects show ownership immediately.
+
+Use the same heraldry on the map, the country card and the war indicator. Prioritise the player's standard at distant zoom. Give battles space when a landmark would cover the front. Keep names, borders and layers adjustable independently.
+
+## Founding a country
+
+Use 17 founding categories followed by an eighteenth spin for a national wonder. Offer instant completion and three category rerolls. Roll government, national identity, culture, religion, land, density, starting development, economic specialisation, resources, military tradition, society, history, national talent, weakness, unique ability, destiny and golden spin. Keep the creation record immutable after placement. Reforms and events can change the living country.
+
+The original inspiration was the short-video format where a viewer requests a country and the creator rolls it onto the map. Let players pick a playful preset request or trust the last spin. Give the idea a distinctive landmark, an immediate cost and a way to make it stronger. The Mega Factory should feel like an entire economy built around one machine. A small country can thrive by supplying tools to a neighbouring Clockwork Nation, then face a food crisis if its routes close.
+
+Unusual abilities should turn disadvantages into interesting choices. Use the proposed 30 / 28 / 22 / 13 / 5 / 2 percent distribution from common to mythic for the ability wheel. Do not multiply starting land, people or output by two for a lucky final draw. An unusual result should reveal a condition the player can work towards. Show a synergy and how to activate it before accepting the country. Apply identical rules to the player and AI.
+
+## Order of implementation and playtests
+
+1. **Founding and survival.** Test that the third reroll exhausts the budget, dependent results stay consistent and the quick path uses the same rules. Compare 200,000 people against two million. Numbers still help but quality, morale, terrain and concentration can reverse a fight. Test splitting the same force across armies. Preserve completed infrastructure when the recipient already owns five of its type. Give the player a reason to invest again after the fifth site.
+2. **Settlement and work.** Keep ownership independent from rendering. Store production and residents at locations. Start with grain, iron and tools. A mine hires workers, draws migrants and creates demand for grain. A settlement emerges where households concentrate. Growth must conserve migrating people and goods. A missing input should show in prices, wages and employment. Display population groups by occupation, culture, faith, education, income and political views on demand.
+3. **Government and conquest.** Auto-generate provinces. Allow splitting, merging, renaming and redrawing boundaries without duplicating assets. Integrate conquered land gradually or keep a vassal for tribute. Keep sites and local wealth through border changes. Let estates support and resist laws. Reforms, revolts and civil wars can alter the balance. Agricultural, commercial and military activity unlock discoveries automatically.
+4. **World and conflict.** Add generated geography, exploration, indigenous polities, migration, chartered companies and independence. Leave room for settlement. Add trade deals, guarantees, tribute and vassalage alongside alliances and coalitions. Generals hold fronts on their own. Let players sketch advances, assign objectives and take over a front. Keep three primary army numbers visible.
+5. **Presentation.** Combine medieval heraldry and readable modern controls. Use a brass mechanical wheel. Derive flags from founding results and keep them recognisable through reforms. At distance show political contours, at close range reveal relief, towns, roads, production, traffic and troops. Give players a way to reduce effects. Preserve a shared simulation underneath future 3D rendering.
+
+Each milestone needs a playable check, a save and reload check and a plain-English changelog entry. Test dense worlds before increasing the default map resolution.
+
+---
+
+# Prototype archive
+
+The following is the original design and implementation history through October 2026. Older dates, ruler restrictions, nation counts and wheel rules describe that build.
 
 ## Pitch
 

@@ -249,3 +249,22 @@ body.has-strip #nation-list {
   background: rgba(0, 0, 0, 0.15);
   border-radius: 8px;
 }
+
+@media (max-width: 1580px) {
+  .nb-head { max-width: 175px; gap: 6px; padding-right: 8px; }
+  .nb-item { padding: 0 7px; gap: 4px; }
+  .nb-item > .icon, .nb-ideology > .ic, .nb-meter { display: none; }
+  .nb-value { gap: 4px; }
+  .nb-delta, .nb-sub, .nb-value [data-count] { min-width: 0; }
+  .nb-stack { width: 100%; }
+  .nb-label { letter-spacing: 0.045em; }
+  #nation-bar .nb-clock { gap: 4px; padding: 0 4px; }
+}
+
+@media (max-width: 1330px) {
+  .nb-head { max-width: 148px; }
+  .nb-sub { display: none; }
+  .nb-value b { font-size: 12.5px; }
+  .nb-item { padding: 0 5px; }
+  #nation-bar .nb-date { font-size: 12px; min-width: 112px; }
+}

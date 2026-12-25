@@ -9,6 +9,7 @@
   flex-direction: column;
   width: min(330px, calc(100vw - 24px));
   max-height: calc(100vh - 140px);
+  overflow-y: auto;
   padding: 12px 14px;
   color: var(--ink);
   background: linear-gradient(180deg, rgba(46, 39, 29, 0.95), rgba(20, 17, 13, 0.95));
@@ -123,6 +124,21 @@
   color: var(--down);
 }
 
+.ap-summary .ap-power {
+  color: var(--gold-bright);
+  background: rgba(212, 176, 98, 0.13);
+}
+
+.ap-summary [title] {
+  cursor: help;
+}
+
+.ap-morale {
+  font-size: 11.5px;
+  margin: 0 0 6px;
+  color: rgba(241, 232, 212, 0.8);
+}
+
 .ap-actions {
   display: flex;
   gap: 8px;
@@ -224,7 +240,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  min-height: 0;
+  flex: none;
   margin-top: 4px;
   overflow: auto;
 }
