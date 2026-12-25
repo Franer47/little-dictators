@@ -9,6 +9,7 @@ import { Territory } from "../src/game/territory.ts";
 import { GameMap } from "../src/map/gameMap.ts";
 import { Terrain } from "../src/map/terrain.ts";
 import { parseSimData } from "../src/sim/simData.ts";
+import { settle, urbanPopulation } from "../src/sim/settlements.ts";
 import { siteBenefit, World } from "../src/sim/world.ts";
 import { goods, setPolicy } from "../src/sim/markets.ts";
 
@@ -87,6 +88,51 @@ test("trade conserves goods, gets smiths back to work and ends at war", () => {
   assert.ok(closed.jobs.idle > west.jobs.idle);
   assert.ok(w.sheets[1].stats.gdp.value < exportGDP);
   assert.ok(w.sheets[0].stats.food.value < food);
+});
+
+test("settlements draw residents from the countryside, grow with jobs and follow the land", () => {
+  const w = scenario();
+  const [west, east] = w.live;
+  const initial = west.population;
+  west.sites.push({ id: "school", at: 1 });
+  assert.equal(settle(west, w.opts.map, 42), undefined);
+  west.sites.push({ id: "workshop", at: 2 });
+  west.buildings.workshop = 1;
+  w.recompute();
+  const initialGDP = w.sheets[0].stats.gdp.value;
+  const town = settle(west, w.opts.map, 42)!;
+  assert.ok(town.residents > 0);
+  assert.equal(west.population, initial);
+  w.recompute();
+  assert.ok(w.sheets[0].stats.gdp.value > initialGDP);
+  assert.ok(w.sheets[0].stats.population.why.some((line) => line.includes(town.name)));
+  const before = town.residents;
+  const control = structuredClone(west);
+  west.sites.push({ id: "market", at: 1 });
+  settle(west, w.opts.map, 42);
+  settle(control, w.opts.map, 42);
+  assert.ok(town.residents > before && town.residents > urbanPopulation(control));
+  assert.equal(west.towns?.length, 1);
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.deepEqual(restored.live[0].towns, west.towns);
+  const moved = town.residents + (initial - town.residents) / 6;
+  w.transferLand([2], 2);
+  assert.equal(urbanPopulation(west), 0);
+  assert.equal(east.towns?.[0].name, town.name);
+  assert.ok(Math.abs(initial - moved - west.population) < 1e-6);
+  assert.equal(west.population + east.population, 2 * initial);
+});
+
+test("annual migration works on saves with no town data", () => {
+  const w = scenario();
+  const west = w.live[0];
+  assert.equal(west.towns, undefined);
+  west.building.push({ id: "market", at: 1, monthsLeft: 1 });
+  west.thinkMonth = 1;
+  const result = w.tick();
+  assert.ok(urbanPopulation(west) > 0 && urbanPopulation(west) < west.population);
+  assert.ok(result.events.some((e) => e.text.includes("local jobs")));
 });
 
 test("a sixth workshop is retained, increases output per person and survives a save", () => {

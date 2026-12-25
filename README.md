@@ -468,6 +468,12 @@ The menu on the left:
   stat limits, including earlier orders of the same kind. For example, a sixth workshop
   adds another 4.16% of base GDP, taking the total from 30% to about 34.16%.
   Hover GDP for the contributions to annual production.
+  Once a year, people move from the countryside to jobs at farms, workshops, ports
+  and markets. New towns can appear at those sites. Schools and temples help nearby
+  towns grow. Paint **Develop** to attract investment where you want it.
+  Zoom in for town names, then closer for resident counts. Hover **Population**
+  for the urban share and largest town. Each 10% of residents living in towns
+  adds 3% of base GDP. People moving within the country stay in the same census.
   Everyone starts with at least two construction crews. Larger populations support
   additional crews at 1M, 3M, 7M, 15M and so on. The project price depends on revenue,
   workforce and the square root of the number already completed or underway.
@@ -495,7 +501,8 @@ the month. A front with no army on it is held only by militia. Terrain slows it 
 snow twice, rivers three times, landing across the sea twice), your **Defend** paint makes
 land twice as hard to take, and your **War goal** paint is taken first. A nation fighting on
 several fronts splits its armies between them. Conquered land is yours at once, **with what's
-on it**: the same share of the loser's people as of its land, and the buildings standing there
+on it**. Towns bring their residents with them. The rural population moves in proportion
+to the share of land captured. The new owner gets the buildings standing there
 including projects under construction, which keep their progress. Take all of a nation's land and you get its
 treasury too.
 

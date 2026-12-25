@@ -591,6 +591,7 @@ export interface LiveState {
   ability?: Ability;
   /** People living there now (it grows month by month). Default: rolled density × land. */
   population?: number;
+  urban?: { count: number; residents: number; largest: { name: string; residents: number } };
   /** Soldiers actually under arms (its divisions). Default: the peacetime army. */
   army?: number;
   /** Money in the vaults now. Default: the starting savings. */
@@ -780,9 +781,14 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
 
   const stats: Record<StatId, Stat> = {
     population: stat("population", population, people(population), [
-      `${density < 10 ? density.toFixed(1) : Math.round(density)} people/km² × ${kmText(land.km)} km² of land`,
+      ...(live.urban ? [
+        `${people(live.urban.residents)} in ${live.urban.count} ${live.urban.count === 1 ? "town" : "towns"} · ${people(population - live.urban.residents)} rural`,
+        `Largest settlement · ${live.urban.largest.name}, ${people(live.urban.largest.residents)} residents`,
+        "People move to local jobs each year. Urban productivity raises GDP.",
+      ] : []),
+      `Founding density · ${density < 10 ? density.toFixed(1) : Math.round(density)} people/km²`,
       ...(Math.abs(land.km - rolledKm) > rolledKm * 0.005 ? [`(Rolled ${kmText(rolledKm)} km² and ~${people(rolledPeople)} people; it got ${kmText(land.km)} km²)`] : []),
-    ]),
+    ], live.urban ? { detail: `${live.urban.count} ${live.urban.count === 1 ? "town" : "towns"} · ${Math.round(100 * live.urban.residents / Math.max(1, population))}% urban` } : {}),
     gdp: stat("gdp", gdp, money(gdp), [
       `Population ${people(population)} × $${withCommas(perPerson)} per person = ${money(baseGDP)}`,
       ...production.map(({ label, share }) => `${label} +${pctText(share)} of base GDP (+${money(baseGDP * share)})`),

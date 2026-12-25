@@ -29,6 +29,7 @@ import { findBorders, sortAround, type Borders } from "../game/army.ts";
 import { capitalOf, divisionsOf, enemiesOf, fieldStrength } from "../sim/armies.ts";
 import { findFronts, middleOf } from "../sim/fronts.ts";
 import { EffectsLayer, type BattleMark, type RippleKind } from "../render/effectsLayer.ts";
+import { SettlementLayer } from "../render/settlementLayer.ts";
 import { WorldLayer } from "../render/worldLayer.ts";
 import { World, type TickResult } from "../sim/world.ts";
 import type { SimData } from "../sim/simData.ts";
@@ -141,7 +142,7 @@ export class Placement {
     this.paintLayer = new PaintLayer(map, this.world.paint);
     this.worldLayer = new WorldLayer(opts.requestRender, "buildings");
     this.warLayer = new WorldLayer(opts.requestRender, "wars");
-    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, this.armyLayer, this.effects, this.warLayer);
+    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, new SettlementLayer(() => this.world), this.armyLayer, this.effects, this.warLayer);
     this.build();
     const mine = (): PlacedNation | undefined => this.nations.find((n) => n.mine);
     initNationBar({
@@ -300,7 +301,9 @@ export class Placement {
   /** Who owns pixel (x, y), for the hover info. */
   ownerName(x: number, y: number): string | null {
     const id = this.territory.ownerAt(x, y);
-    return id ? (this.nations[id - 1]?.nation.name ?? null) : null;
+    const nation = this.nations[id - 1]?.nation.name;
+    const town = this.world.live[id - 1]?.towns?.find((t) => t.at === y * this.opts.map.width + x);
+    return town ? `${town.name} · ${Math.round(town.residents).toLocaleString("en-US")} residents · ${nation}` : nation ?? null;
   }
 
   /** Why a nation can't start at (x, y), or "" if it can. */

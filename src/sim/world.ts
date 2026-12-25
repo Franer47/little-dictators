@@ -7,6 +7,7 @@
 // but the player can push it with influence points: build this, recruit, war, peace, relations.
 // The nation may still say no, and says why.
 
+import { settle, transferResidents, urbanPopulation, urbanProductivity, type Settlement } from "./settlements.ts";
 import type { GameMap } from "../map/gameMap.ts";
 import type { Nation } from "../game/nation.ts";
 import { nationalAbility } from "../game/ability.ts";
@@ -52,6 +53,8 @@ export interface NationLive {
   building: { id: string; monthsLeft: number; at: number }[];
   /** Where finished buildings stand, for the map and land transfers. */
   sites: { id: string; at: number }[];
+  /** Residents are a subset of population. Older saves start with no towns. */
+  towns?: Settlement[];
   divisions: DivisionLive[];
   /** Morale points lost to recent casualties. Older saves start without a penalty. */
   fatigue?: number;
@@ -343,6 +346,7 @@ export class World {
     const mods: LiveState["mods"] = [];
     const output: LiveState["output"] = [];
     applyMarket(this.markets[id - 1], l.policy, mods, output);
+    if (l.towns?.length) output.push({ label: "Urban productivity", share: urbanProductivity(l) });
     for (const b of this.sim.buildings) {
       const count = l.buildings[b.id] ?? 0;
       if (!count) continue;
@@ -356,6 +360,10 @@ export class World {
     return {
       ability: nationalAbility(this.nations[id - 1].nation, l.buildings, l.treasury < 0, atWar),
       population: l.population,
+      urban: l.towns?.length ? {
+        count: l.towns.length, residents: urbanPopulation(l),
+        largest: l.towns.reduce((a, b) => a.residents >= b.residents ? a : b),
+      } : undefined,
       army: l.divisions.reduce((s, d) => s + d.troops, 0),
       treasury: l.treasury,
       development: l.development,
@@ -520,7 +528,9 @@ export class World {
       const wasInDebt = l.treasury < 0;
       l.treasury += s.stats.net.value / 12;
       if (wasInDebt !== (l.treasury < 0)) this.touch(id);
-      l.population *= (1 + s.stats.growth.value) ** (1 / 12);
+      const growth = (1 + s.stats.growth.value) ** (1 / 12);
+      l.population *= growth;
+      if (l.towns) for (const town of l.towns) town.residents *= growth;
       const target = s.factors.development.value;
       const speed = (g.developmentPerYear + g.perSchool * siteBenefit(l.buildings.school ?? 0)) / 12;
       l.development += Math.max(-speed, Math.min(speed, target - l.development));
@@ -535,6 +545,10 @@ export class World {
         if (id === mine) this.log("build", `${this.name(id)} finished a ${spec?.name ?? b.id} (${l.buildings[b.id]} total).`, [id], b.at);
       }
       l.building = l.building.filter((x) => x.monthsLeft > 0);
+      if (l.thinkMonth === this.month) {
+        const town = settle(l, this.opts.map, this.opts.seed);
+        if (town && id === mine) this.log("build", `${town.name} has grown around local jobs. Zoom in to see its residents.`, [id], town.at);
+      }
       // Divisions train; tiny ones are broken up.
       for (const d of l.divisions) if (d.training > 0) d.training--;
       const threshold = this.sim.army.disband * this.divisionSize(id) / this.opts.stats.divisions.size;
@@ -679,7 +693,7 @@ export class World {
 
   /**
    * Gives these pixels to nation `to` (conquest, a peace), with what's on them: each former owner
-   * hands over the same share of its people as of its land, and the buildings standing there
+   * hands over town residents, a share of the rural population and buildings standing there
    * (and its treasury, if all its land is taken). Paid projects keep their remaining construction time.
    */
   transferLand(pixels: readonly number[], to: number): void {
@@ -700,7 +714,9 @@ export class World {
       if (!lf) continue;
       const annexed = !territory.holding(from)?.pixels.length;
       const share = annexed ? 1 : Math.min(1, km / Math.max(1e-9, before.get(from) ?? 0));
-      const people = lf.population * share;
+      const priorTowns = lt.towns?.length ?? 0;
+      const migrants = transferResidents(lf, lt, taken, share);
+      const people = annexed ? lf.population : migrants;
       lf.population -= people;
       lt.population += people;
       const keep: NationLive["sites"] = [];
@@ -719,8 +735,10 @@ export class World {
       const projects = lf.building.filter((b) => taken.has(b.at));
       lt.building.push(...projects);
       lf.building = lf.building.filter((b) => !taken.has(b.at));
-      if ((gained.size || projects.length) && (from === this.mineId || to === this.mineId)) {
+      const capturedTowns = lt.towns?.slice(priorTowns) ?? [];
+      if ((gained.size || projects.length || capturedTowns.length) && (from === this.mineId || to === this.mineId)) {
         const items = [...gained].map(([key, n]) => `${this.buildingSpec(key)?.name ?? key} ×${n}`);
+        if (capturedTowns.length) items.unshift(capturedTowns.map((t) => t.name).join(", "));
         if (projects.length) items.push(`${projects.length} under construction`);
         this.log("build", `${this.name(to)} took ${items.join(", ")} from ${this.name(from)}.`, [to, from], pixels[0]);
       }
