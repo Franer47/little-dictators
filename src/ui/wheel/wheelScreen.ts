@@ -8,7 +8,8 @@ import "./wheel.css";
 import { describeOutcome, generateName, type Nation, type WheelOutcome } from "../../game/nation.ts";
 import { createRng, type Rng } from "../../game/random.ts";
 import { NationRoller, type SpinKind, type Step } from "../../game/roller.ts";
-import { REROLLS, rerollNation } from "../../game/reroll.ts";
+import { isRequested, requestWonder, REROLLS, rerollNation } from "../../game/reroll.ts";
+import { wonderBadge, wonderPicker } from "./wonder.ts";
 import { resultGroups, spinWheel, type Slice, type Wheel, type WheelData } from "../../game/wheels.ts";
 import { loadPref, savePref } from "../prefs.ts";
 import { Confetti } from "./confetti.ts";
@@ -187,6 +188,7 @@ class WheelScreen {
               </div>
             </div>
           </div>
+          <div class="ws-wonder" aria-live="polite"></div>
           <div class="card-credit" aria-live="polite">
             <strong>${escapeHtml(this.text("reviewNote", { n: REROLLS }))}</strong>
             <span></span>
@@ -242,6 +244,7 @@ class WheelScreen {
       cont: q(".card-continue"),
       credits: q(".card-credit strong"),
       notice: q(".card-credit span"),
+      wonder: q(".ws-wonder"),
     };
     this.rows = this.data.wheels.map((w) => root.querySelector<HTMLElement>(`.card-rows li[data-wheel="${CSS.escape(w.id)}"]`)!);
     root.append(this.confetti.canvas);
@@ -282,6 +285,21 @@ class WheelScreen {
     this.el.name.addEventListener("click", () => this.rename());
     this.el.reroll.addEventListener("click", () => this.rerollName());
     this.el.cont.addEventListener("click", () => this.finish());
+    this.el.wonder.addEventListener("click", e => {
+      if (!(e.target as Element).closest("button") || !this.nation || this.closed) return;
+      hideTips();
+      const picker = wonderPicker(this.data, this.nation.results.wonder, id => {
+        const next = requestWonder(this.data, this.nation!, id);
+        if (!next) return;
+        this.nation = next;
+        this.fillRow(this.rows.find(row => row.dataset.wheel === "wonder")!, next.results.wonder);
+        this.el.wonder.innerHTML = wonderBadge(next.results.wonder);
+        this.el.wonder.querySelector("button")!.focus();
+        this.el.notice.textContent = "Request accepted. Your rerolls are unchanged.";
+      });
+      this.root.append(picker);
+      picker.showModal();
+    });
     this.rows.forEach((row) => {
       const button = row.querySelector<HTMLButtonElement>(".row-retry")!;
       // The row also handles clicks and key presses for its pinned tooltip.
@@ -295,7 +313,8 @@ class WheelScreen {
     // Point at a result on the card (or tab to it) to see what it means and its odds.
     hoverTips(this.el.card, ".card-rows li.filled", (li) => {
       const outcome = (this.nation?.results ?? this.roller.results)[li.dataset.wheel ?? ""];
-      return outcome ? outcomeTip(outcome, this.data.text.tipOdds ?? "Odds: {chance}") : null;
+      if (!outcome) return null;
+      return outcomeTip(outcome, isRequested(outcome) ? "Chosen by request" : this.data.text.tipOdds ?? "Odds: {chance}");
     });
 
     new ResizeObserver(() => this.resize()).observe(this.el.wheel);
@@ -463,7 +482,7 @@ class WheelScreen {
   private onKey = (e: KeyboardEvent): void => {
     if (this.closed || e.repeat || this.root.classList.contains("waiting")) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest("input, textarea, button, [contenteditable]")) return;
+    if (target?.closest("input, textarea, button, dialog, [contenteditable]")) return;
     if (e.code === "Space" || e.code === "Enter" || e.code === "NumpadEnter") {
       e.preventDefault();
       this.sounds.unlock();
@@ -783,6 +802,7 @@ class WheelScreen {
     this.el.rows.scrollTop = 0;
     this.el.credits.textContent = this.text("reviewCount", { n: REROLLS });
     this.el.notice.textContent = this.text("reviewHint");
+    this.el.wonder.innerHTML = wonderBadge(nation.results.wonder);
     this.rows.forEach((row) => row.classList.remove("current"));
     (this.el.name as HTMLButtonElement).disabled = false;
     const after = card.getBoundingClientRect();
@@ -877,6 +897,7 @@ class WheelScreen {
     if (!next) return;
     hideTips();
     this.nation = next;
+    if (id === "wonder") this.el.wonder.innerHTML = wonderBadge(next.results.wonder);
     this.el.card.querySelector(".flag-frame")!.outerHTML = nationFlag(this.text("flagColor"), this.opts.color, next);
     const left = REROLLS - next.record.rerolls!.length;
     this.el.credits.textContent = this.text("reviewCount", { n: left });

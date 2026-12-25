@@ -25,7 +25,7 @@
     {"name":"People & power","wheels":["government","ideology","culture","religion","stability"]},
     {"name":"Land & wealth","wheels":["land","density","wealth","economy","resource"]},
     {"name":"Heritage","wheels":["military","history","bonus","weakness"]},
-    {"name":"Fate","wheels":["ability","acceptance","golden"]}
+    {"name":"Fate","wheels":["ability","acceptance","golden","wonder"]}
   ],
 
   "panel": {
@@ -471,6 +471,19 @@
         {"id":"raids-everyone","label":"Raids everyone","short":"Raiders","golden":true,"at":[1,-1],"blurb":"If it's not nailed down, it's theirs.","weight":1},
         {"id":"fanatical-army","label":"A fanatical army","short":"Fanatics","golden":true,"at":[1,-1],"blurb":"Soldiers who would march into the sea if told to.","weight":1},
         {"id":"wants-world-to-suffer","label":"Wants the world to suffer","short":"Make them suffer","golden":true,"at":[1,-1],"blurb":"If they're miserable, everyone should be.","weight":1}
+      ]
+    },
+    {
+      "id": "wonder",
+      "name": "National wonder",
+      "question": "Which impossible idea will shape your country?",
+      "slices": [
+        {"id":"factory","label":"Mega Factory","weight":1,"blurb":"Double tool output from iron, triple with an iron mine. Needs 20% more grain."},
+        {"id":"volcano","label":"Bread Volcano","weight":1,"blurb":"+60% grain, +100% with a farm. Eruptions lower the stability target by 10."},
+        {"id":"library","label":"Infinite Library","short":"Library","weight":1,"blurb":"+60% learning speed, +100% with a school. Administration costs 25% more."},
+        {"id":"wall","label":"Walking Wall","weight":1,"blurb":"+25 defence, +40 with a fort. Soldiers cost 20% more."},
+        {"id":"sky","label":"Sky Harbour","weight":1,"blurb":"+25 trade, +40 with a market. Administration costs 20% more."},
+        {"id":"clock","label":"Clockwork Nation","short":"Clockwork","weight":1,"blurb":"Build time falls by a third, half with a workshop. Needs 50% more tools."}
       ]
     }
   ],

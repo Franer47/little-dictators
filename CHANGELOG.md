@@ -5,6 +5,12 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### National wonders
+- Every new country gets one of six equally likely national wonders on a
+  guaranteed eighteenth wheel. At review, keep it or take a preset request.
+  Requested wonders stay marked and survive other rerolls. Rerolling the
+  wonder itself uses one of your three retries and returns it to chance.
+
 ### Campaign preview
 - Open Stats without losing the Fill button on smaller laptop screens.
   After filling the map, use Save game to update Continue. Clearing the map

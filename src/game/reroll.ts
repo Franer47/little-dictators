@@ -1,10 +1,27 @@
-import type { Nation } from "./nation.ts";
+import { makeOutcome, type Nation, type WheelOutcome } from "./nation.ts";
 import { createRng, type Rng } from "./random.ts";
 import { NationRoller } from "./roller.ts";
 import type { LandRoom } from "./room.ts";
 import { spinWheel, type WheelData } from "./wheels.ts";
 
 export const REROLLS = 3;
+
+export function isRequested(outcome: WheelOutcome): boolean {
+  return outcome.wheelId === "wonder" && outcome.tags?.includes("requested") === true;
+}
+
+/** A request replaces only the final, independent wonder. No random draw or retry is spent. */
+export function requestWonder(data: WheelData, nation: Nation, id: string): Nation | null {
+  const wheel = data.wheels.find(w => w.id === "wonder");
+  const slice = wheel?.slices.find(s => s.id === id);
+  if (!wheel || !slice || !nation.results.wonder) return null;
+  const wonder = makeOutcome(wheel, slice, data);
+  wonder.tags = [...(wonder.tags ?? []), "requested"];
+  wonder.effectText = "Requested";
+  wonder.chance = 1;
+  const spins = nation.record.spins.map(s => s.wheelId === "wonder" ? wonder : s);
+  return { ...nation, results: { ...nation.results, wonder }, record: { ...nation.record, spins } };
+}
 
 /**
  * Replay the same draws with fresh randomness only for the chosen category.
@@ -45,5 +62,7 @@ export function rerollNation(data: WheelData, nation: Nation, id: string, room?:
   if (!nameChanged) next.record.firstName = record.firstName;
   next.record.createdAt = record.createdAt;
   next.record.rerolls = [...history, id];
+  const wonder = nation.results.wonder;
+  if (id !== "wonder" && wonder && isRequested(wonder)) return requestWonder(data, next, wonder.sliceId);
   return next;
 }

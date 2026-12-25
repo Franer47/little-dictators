@@ -22,8 +22,9 @@ const stats = parseStatsData(await json(`eras/${wheels.era}-stats`), wheels, "fo
 const sim = parseSimData(await json(`eras/${wheels.era}-sim`));
 const growth = (await json("placement")).growth;
 
-test("the founding data offers 17 categories, six ability tiers and no doubled starting resources", () => {
-  assert.equal(wheels.wheels.length, 17);
+test("the founding data offers 18 categories, six ability tiers and no doubled starting resources", () => {
+  assert.equal(wheels.wheels.length, 18);
+  assert.deepEqual(wheels.wheels.slice(-2).map(w => w.id), ["golden", "wonder"]);
   assert.deepEqual(wheels.wheels.find(w => w.id === "ability")!.slices.map(s => s.weight), [30,28,22,13,5,2]);
   assert.ok(wheels.wheels.find(w => w.id === "golden")!.slices.every(s => !s.effect?.multiply));
   const sample = rollNation(wheels, "earth", createRng(4831));
@@ -47,6 +48,10 @@ test(`${count} countries run ${years} years with a mid-campaign reload`, () => {
   const nations = initial.map((_, i) => ({
     nation: rollNation(wheels, "trial", createRng(1700 + i)), mine: i === 0, color: "#557788",
   }));
+  for (const { nation } of nations) {
+    assert.equal(nation.record.spins.filter(s => s.wheelId === "wonder").length, 1);
+    assert.equal(nation.results.wonder.chance, 1 / 6);
+  }
   function create(owner: Uint16Array) {
     const territory = new Territory(map, growth);
     territory.areas.fill(1000);

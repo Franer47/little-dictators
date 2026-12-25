@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createRng } from "../src/game/random.ts";
-import { rerollNation } from "../src/game/reroll.ts";
+import { isRequested, requestWonder, rerollNation } from "../src/game/reroll.ts";
 import { NationRoller, rollNation } from "../src/game/roller.ts";
 import { loadWheelData, spinWheel } from "../src/game/wheels.ts";
 import { chainBase, makeEstimate, type Nation } from "../src/game/nation.ts";
@@ -21,6 +21,42 @@ function checkChain(nation: Nation): void {
     assert.deepEqual(e, makeEstimate(data, wheel, slice, e.rate, chainBase(wheel, nation.results), e.boost));
   }
 }
+
+test("the final wonder is guaranteed even without a golden spin", () => {
+  const seen = new Set<string>();
+  for (let seed = 0; seed < 1024 && seen.size < 12; seed++) {
+    const nation = rollNation(data, "earth", createRng(seed));
+    const result = nation.results.wonder;
+    assert.equal(result.chance, 1 / 6);
+    assert.equal(nation.record.spins.at(-1), result);
+    assert.equal(isRequested(result), false);
+    seen.add(result.sliceId + (nation.results.golden.none ? "-plain" : "-gold"));
+  }
+  for (const id of ["factory", "volcano", "library", "wall", "sky", "clock"]) {
+    assert.ok(seen.has(id + "-plain") && seen.has(id + "-gold"), id);
+  }
+});
+
+test("requests survive a JSON round trip and unrelated rerolls without spending or replenishing the budget", () => {
+  const original = rollNation(data, "earth", createRng(21));
+  assert.equal(requestWonder(data, original, "invalid"), null);
+  const requested = requestWonder(data, original, "factory")!;
+  assert.equal(isRequested(original.results.wonder), false);
+  assert.equal(requested.record.spins.at(-1), requested.results.wonder);
+  assert.equal(requested.record.rerolls, undefined);
+  const saved = JSON.parse(JSON.stringify(requested));
+  const first = rerollNation(data, saved, "land")!;
+  assert.equal(first.results.wonder.sliceId, "factory");
+  assert.ok(isRequested(first.results.wonder));
+  const second = rerollNation(data, first, "wonder")!;
+  assert.equal(isRequested(second.results.wonder), false);
+  assert.deepEqual(second.results, rerollNation(data, rerollNation(data, original, "land")!, "wonder")!.results);
+  const third = rerollNation(data, second, "golden")!;
+  const last = requestWonder(data, third, "clock")!;
+  assert.deepEqual(last.record.rerolls, ["land", "wonder", "golden"]);
+  assert.equal(last.results.wonder.sliceId, "clock");
+  assert.equal(rerollNation(data, last, "land"), null);
+});
 
 test("one shared budget after manual spins, Spin the rest, and name changes", () => {
   const rng = createRng(481);
