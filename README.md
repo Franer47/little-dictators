@@ -363,6 +363,21 @@ Grain shortages reduce food capacity. Tools and exports add to base GDP, so high
 output also generates tax revenue. These are private trades without a second payment
 to the state treasury. The panel explains each effect and lists the busiest trade routes.
 
+### Estates and reforms
+
+In **Council → Reforms**, inspect a law before calling a vote. Schools, markets
+and barracks unlock public schooling, guild charters and professional forces.
+Passing a law costs three to five months of revenue. A repeal costs one month.
+The next vote is available three years later. The country retains existing laws
+when a building changes hands.
+
+Nobles, clergy, traders, farmers and officers each have one vote. An estate votes
+yes if loyalty plus its interest in the proposed change reaches 50. Three votes
+carry the motion. Loyalty shifts gradually with taxes, work policy, investment,
+food, debt and current laws. An estate below 35 loyalty reduces the stability
+target by four points. The panel shows the current numbers and their causes.
+Other countries consider their own reforms annually under the same voting rules.
+
 ## Armies and fronts
 
 Soldiers serve in **divisions** of up to 400 troops,

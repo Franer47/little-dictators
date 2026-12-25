@@ -14,6 +14,7 @@ import { escapeHtml } from "./uiBits.ts";
 import { loadPref, savePref } from "./prefs.ts";
 import { setMonthProgress } from "./nationBar.ts";
 import { councilHtml } from "./council.ts";
+import { reformIds, vote, type ReformId } from "../sim/reforms.ts";
 import { setPolicy } from "../sim/markets.ts";
 import { discoveriesHtml } from "./discoveries.ts";
 
@@ -56,6 +57,7 @@ export class GameUi {
   private acc = 0;
   private lastFrame = performance.now();
   private panel: Panel = null;
+  private councilLaw: ReformId | null = null;
   private brush: Brush | null = null;
   private brushSize = 1;
   private message: Decision | null = null;
@@ -269,7 +271,7 @@ export class GameUi {
     if (this.panel === "build") {
       this.box.innerHTML = header(this.discoveriesOpen ? "Discoveries" : "Construction", "National works") +
         discoveriesHtml(w, this.discoveriesOpen) + (this.discoveriesOpen ? "" : influence + msg + this.buildHtml(w));
-    } else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + councilHtml(w);
+    } else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + msg + councilHtml(w, this.councilLaw);
     else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
@@ -414,6 +416,12 @@ export class GameUi {
       this.box.scrollTop = 0;
       return this.renderPanel();
     }
+    if (d.council || d.law) {
+      this.councilLaw = d.council === "economy" ? null : reformIds.find((k) => k === d.law) ?? this.councilLaw ?? "schools";
+      this.message = null;
+      return this.renderPanel();
+    }
+    if (d.vote && d.vote === this.councilLaw) decision = vote(w, this.councilLaw);
     if (d.policy && d.choice) {
       setPolicy(w, d.policy, d.choice);
       this.host.afterPush();

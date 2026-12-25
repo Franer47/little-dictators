@@ -9,11 +9,13 @@
 // public/data/eras/<era>-sim.json ("ai").
 
 import { capitalOf } from "./armies.ts";
+import { considerReforms } from "./reforms.ts";
 import type { BuildingSpec } from "./simData.ts";
 import type { World } from "./world.ts";
 
 export function aiThink(w: World, id: number): void {
   w.touch(id);
+  considerReforms(w, id);
   build(w, id);
   recruit(w, id);
   alliances(w, id);

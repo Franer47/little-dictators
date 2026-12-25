@@ -1,6 +1,7 @@
 import "./council.css";
 import { goods, levies, marketEffects, priorities, supplied } from "../sim/markets.ts";
-import type { World } from "../sim/world.ts";
+import { money, type World } from "../sim/world.ts";
+import { ballot, loyaltyTarget, reformIds, reforms, type ReformId } from "../sim/reforms.ts";
 import { escapeHtml } from "./uiBits.ts";
 import { compactNumber } from "../game/numbers.ts";
 
@@ -11,7 +12,41 @@ function chooser(key: string, heading: string, choices: Record<string, { label: 
   return `<h3>${heading}</h3><div class="council-options">${buttons}</div><div class="council-note">${escapeHtml(choices[active].hint)}</div>`;
 }
 
-export function councilHtml(w: World): string {
+export function councilHtml(w: World, law: ReformId | null): string {
+  return `<div class="council-options council-tabs">
+    <button type="button" data-council="economy" aria-pressed="${!law}">Economy</button>
+    <button type="button" data-council="laws" aria-pressed="${!!law}">Reforms</button>
+  </div>` + (law ? reformsHtml(w, law) : economyHtml(w));
+}
+
+function reformsHtml(w: World, key: ReformId): string {
+  const id = w.mineId;
+  const nation = w.live[id - 1];
+  const law = reforms[key];
+  const b = ballot(w, id, key);
+  const buttons = reformIds.map((k) => `<button type="button" data-law="${k}" class="gp-btn${k === key ? " primary" : ""}"
+    aria-pressed="${k === key}" title="${reforms[k].label}">${nation.politics?.laws.includes(k) ? "✓ " : ""}${reforms[k].short}</button>`).join("");
+  const rows = b.votes.map(({ estate, loyalty, interest, yes }) => {
+    const reasons: string[] = [];
+    const target = loyaltyTarget(w, id, estate, reasons);
+    return `<tr>
+      <th scope="row">${estate}</th><td${loyalty < 35 ? ' class="opposed"' : ""}>${loyalty} → ${target}</td>
+      <td>${interest > 0 ? "+" : ""}${interest}</td><td class="${yes ? "support" : "opposed"}">${yes ? "Yes" : "No"}</td>
+    </tr><tr><td class="estate-reasons" colspan="4">${reasons.length ? escapeHtml(reasons.join(" · ")) : "Neutral"}${loyalty < 35 ? " · −4 stability target" : ""}</td></tr>`;
+  }).join("");
+  return `
+    <div class="council-options">${buttons}</div>
+    <h3>${law.label}${b.repeal ? " · in force" : ""}</h3>
+    <div>${b.repeal ? "Repeal removes these effects. " : ""}${law.summary}</div>
+    <div class="gp-works"><span>Treasury <b>${money(nation.treasury)}</b></span><span>Votes <b>${b.support}/5</b></span></div>
+    <button type="button" class="gp-btn council-vote" data-vote="${key}" ${b.blocked ? "disabled" : ""}>${b.repeal ? "Repeal" : "Enact"} · ${money(b.cost)}</button>
+    <div class="council-note">${b.blocked ? escapeHtml(b.blocked) + ". " : ""}Three votes pass a law. Votes are three years apart.</div>
+    <table class="council-goods council-estates"><thead><tr><th>Estate</th><th>Loyalty → goal</th><th>Interest</th><th>Vote</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+    <div class="council-note">Loyalty + interest of 50 wins a vote. Loyalty moves monthly from its current level toward 50 plus the changes below each estate. Below 35, resistance lowers stability.</div>`;
+}
+
+function economyHtml(w: World): string {
   const i = w.mineId - 1;
   const m = w.markets[i];
   const policy = w.live[i].policy;

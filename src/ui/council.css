@@ -9,6 +9,49 @@
   padding: 7px 4px;
 }
 
+.council-tabs {
+  grid-template-columns: repeat(2, 1fr);
+  border-bottom: 1px solid rgba(212, 176, 98, 0.25);
+}
+
+.council-tabs button {
+  color: var(--ink);
+  font: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.council-tabs button[aria-pressed="true"] {
+  color: var(--gold-bright);
+  border-bottom-color: var(--gold);
+}
+
+.council-vote {
+  justify-content: center;
+}
+
+.council-vote:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.council-estates tbody tr:nth-child(odd) :is(th, td) {
+  border: 0;
+}
+
+.council-estates td.estate-reasons {
+  text-align: left;
+  font-size: 11px;
+  color: rgba(241, 232, 212, 0.74);
+  padding-top: 0;
+}
+
+.council-estates .support { color: #a6da91; }
+.council-estates .opposed { color: #ffa692; }
+
 .council-note {
   color: rgba(241, 232, 212, 0.78);
   font-size: 11.5px;

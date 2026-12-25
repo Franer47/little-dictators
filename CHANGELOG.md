@@ -14,6 +14,10 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 - Your people can discover 24 techniques automatically. Open Build and choose
   Discoveries to see what helps, when the next technique might arrive and
   which benefits your nation already uses. World news announces pioneers.
+- The Council now holds votes on public schooling, guild charters and professional
+  forces. See which estates support a proposal, what it costs and why opposition grows.
+  Other countries pass and repeal their own laws.
+
 - Set taxes and work priorities in Council. Watch grain, iron and tools move across
   peaceful borders. A missing shipment can leave smiths idle or families short of food.
 - Towns form around local jobs. Zoom in for their names and resident counts. Check

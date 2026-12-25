@@ -24,6 +24,7 @@ import { stabilityEffect, stabilityEvent, stabilityLines, startStability, update
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
 import { applyMarket, clearMarkets, type Market, type Policy } from "./markets.ts";
 import { advanceDiscoveries, applyDiscoveries, type Knowledge } from "./discoveries.ts";
+import { applyReforms, updateEstates, type Politics } from "./reforms.ts";
 
 /** What the world needs to know about a nation on the map (the placement screen's PlacedNation). */
 export interface WorldNation {
@@ -46,6 +47,7 @@ export interface NationLive {
   knowledge?: Knowledge;
   /** A missing policy in an older save means balanced work and standard taxes. */
   policy?: Policy;
+  politics?: Politics;
   alive: boolean;
   population: number;
   treasury: number;
@@ -350,6 +352,7 @@ export class World {
     const output: LiveState["output"] = [];
     applyMarket(this.markets[id - 1], l.policy, mods, output);
     applyDiscoveries(l.knowledge, mods, output);
+    applyReforms(l, mods);
     if (l.towns?.length) output.push({ label: "Urban productivity", share: urbanProductivity(l) });
     for (const b of this.sim.buildings) {
       const count = l.buildings[b.id] ?? 0;
@@ -561,6 +564,7 @@ export class World {
       const threshold = this.sim.army.disband * this.divisionSize(id) / this.opts.stats.divisions.size;
       l.divisions = l.divisions.filter((d) => d.troops >= threshold || d.training > 0);
       if (l.fatigue) l.fatigue = Math.max(0, l.fatigue * 0.9 - 0.1);
+      updateEstates(this, id);
       // Tribute years run out.
       if (result.newYear) {
         for (const t of l.tributes) t.yearsLeft--;

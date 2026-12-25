@@ -14,6 +14,7 @@ import { siteBenefit, World } from "../src/sim/world.ts";
 import { goods, setPolicy } from "../src/sim/markets.ts";
 import { branches, fields, learningRates } from "../src/sim/discoveries.ts";
 import { discoveriesHtml } from "../src/ui/discoveries.ts";
+import { ballot, considerReforms, updateEstates, vote } from "../src/sim/reforms.ts";
 
 const data = (name: string) => JSON.parse(readFileSync(new URL(`../public/${name}.json`, import.meta.url), "utf8"));
 
@@ -77,6 +78,67 @@ test("discoveries advance through activity, respect era limits and survive a sav
   restored.live[0].knowledge = undefined;
   restored.recompute();
   assert.ok(restored.sheets[0].stats.gdp.value < gdp.value);
+});
+
+test("estate votes, treasury and a completed building gate reforms, then a vote survives a save", () => {
+  const w = scenario();
+  const player = w.live[0];
+  assert.match(vote(w, "schools").reason, /School/);
+  player.buildings.school = 1;
+  player.treasury = 0;
+  assert.match(vote(w, "schools").reason, /funds/);
+  player.treasury = 1e9;
+  w.recompute();
+  const before = w.sheets[0].factors;
+  const price = ballot(w, 1, "schools").cost;
+  assert.equal(vote(w, "schools").ok, true);
+  assert.equal(player.treasury, 1e9 - price);
+  assert.equal(w.sheets[0].factors.development.value, before.development.value + 12);
+  assert.ok(w.sheets[0].factors.adminCost.value > before.adminCost.value);
+  assert.match(vote(w, "schools").reason, /36 mo/);
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.deepEqual(restored.live[0].politics, player.politics);
+  assert.ok(ballot(restored, 1, "schools").repeal);
+  restored.year += 3;
+  for (let i = 0; i < 36; i++) updateEstates(restored, 1);
+  assert.equal(vote(restored, "schools").ok, true);
+  assert.deepEqual(restored.live[0].politics?.laws, []);
+  assert.ok(!restored.sheets[0].factors.development.lines.some(line => line.includes("Public schooling")));
+});
+
+test("opposition takes time to change and cannot be bypassed with a paused tax switch", () => {
+  const w = scenario();
+  const player = w.live[0];
+  player.buildings.school = 1;
+  player.treasury = 1e9;
+  setPolicy(w, "tax", "high");
+  setPolicy(w, "priority", "tools");
+  for (let i = 0; i < 24; i++) updateEstates(w, 1);
+  const b = ballot(w, 1, "schools");
+  assert.ok(b.support < 3);
+  setPolicy(w, "tax", "relief");
+  assert.ok(w.sheets[0].stabilityParts.lastingLines.some(line => line.includes("Farmers resist")));
+  assert.equal(vote(w, "schools").ok, false);
+  assert.equal(player.treasury, 1e9);
+  for (let i = 0; i < 24; i++) updateEstates(w, 1);
+  assert.equal(vote(w, "schools").ok, true);
+});
+
+test("the AI passes a funded charter for its own country and leaves the player in charge", () => {
+  const w = scenario();
+  for (const country of w.live) {
+    country.buildings.market = 1;
+    country.treasury = 1e9;
+  }
+  w.recompute();
+  const before = w.sheets[1].stats.trade.value;
+  considerReforms(w, 1);
+  considerReforms(w, 2);
+  w.recompute();
+  assert.equal(w.live[0].politics, undefined);
+  assert.deepEqual(w.live[1].politics?.laws, ["guilds"]);
+  assert.equal(w.sheets[1].stats.trade.value, before + 12);
 });
 
 test("council policies change public support, taxes and jobs, then survive a reload", () => {
