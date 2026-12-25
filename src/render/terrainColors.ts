@@ -24,9 +24,9 @@ interface Ramp {
 }
 
 const LAND_RAMPS: Partial<Record<Terrain, Ramp>> = {
-  [Terrain.Plains]: { from: 0, to: 700, low: [141, 165, 124], high: [202, 195, 146] },
-  [Terrain.Highlands]: { from: 700, to: 2000, low: [192, 169, 119], high: [195, 164, 132] },
-  [Terrain.Mountains]: { from: 2000, to: 5500, low: [166, 149, 135], high: [251, 244, 222] },
+  [Terrain.Plains]: { from: 0, to: 700, low: [117, 157, 124], high: [177, 190, 142] },
+  [Terrain.Highlands]: { from: 700, to: 2000, low: [178, 173, 137], high: [174, 162, 143] },
+  [Terrain.Mountains]: { from: 2000, to: 5500, low: [144, 141, 145], high: [249, 245, 230] },
   [Terrain.Ice]: { from: 0, to: 4000, low: [190, 207, 207], high: [240, 241, 237] },
   [Terrain.Snow]: { from: 0, to: 1500, low: [184, 190, 174], high: [229, 228, 209] },
 };
@@ -44,16 +44,16 @@ const RIVER: RGB = [66, 133, 155];
 
 /** Light outline on land next to water. */
 const SHORE: RGB = [243, 225, 170];
-const SHORE_MIX = 0.6;
+const SHORE_MIX = 0.31;
 
 /** How strong the hillshade is (0 = off). */
-const HILLSHADE_STRENGTH = 0.72;
+const HILLSHADE_STRENGTH = 0.84;
 /**
  * Height difference (metres) between neighbouring pixels that counts as a 45° slope, on a
  * 1500-px-wide world map. Smaller = more dramatic. On a wider map a pixel covers less
  * ground, so neighbours differ less in height; the relief is scaled to look the same.
  */
-const HILLSHADE_RELIEF = 1950;
+const HILLSHADE_RELIEF = 1540;
 const HILLSHADE_TUNED_AT_WIDTH = 1500;
 // Light from the north-west, a bit above the horizon (x right, y down, z up).
 const LIGHT = normalize([-1, -1, 1.2]);
@@ -69,6 +69,28 @@ function mix(a: RGB, b: RGB, t: number): RGB {
 
 function clamp01(t: number): number {
   return Math.min(1, Math.max(0, t));
+}
+
+/**
+ * Independent colour plates for the vector shore mask. A bilinear sample on
+ * either side of the coastline now sees colours from that side alone. Extend
+ * sand and coastal water beneath the opposite plate by one texel or more.
+ */
+export function separateTerrain(map: GameMap, source: Uint8ClampedArray, land: Uint8ClampedArray, water: Uint8ClampedArray): void {
+  const terrain = map.terrain;
+  for (let i = 0; i < terrain.length; i++) {
+    const sea = terrain[i] <= Terrain.ShallowWater;
+    const river = terrain[i] === Terrain.River;
+    const n = 4*i;
+    land[n] = sea || river ? 180 : source[n];
+    land[n+1] = sea || river ? 182 : source[n+1];
+    land[n+2] = sea || river ? 145 : source[n+2];
+    land[n+3] = 255;
+    water[n] = sea ? source[n] : 95;
+    water[n+1] = sea ? source[n+1] : 158;
+    water[n+2] = sea ? source[n+2] : 152;
+    water[n+3] = 255;
+  }
 }
 
 /** Fills `out` (RGBA, one pixel per map pixel) with the shaded map. */

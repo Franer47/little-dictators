@@ -11,8 +11,8 @@ import type { Territory } from "../game/territory.ts";
 import { buildContours } from "./contours.ts";
 import type { MapView } from "./mapRenderer.ts";
 
-const FILL_ALPHA = 174;
-const FILL_ALPHA_SELECTED = 212;
+const FILL_ALPHA = 191;
+const FILL_ALPHA_SELECTED = 224;
 const BORDER_ALPHA = 235;
 
 export class TerritoryLayer {
@@ -91,7 +91,14 @@ export class TerritoryLayer {
     }
     const d = this.dirty;
     if (!d) return false;
-    this.contours = undefined;
+    // Distant changes need not rebuild the visible curves. Keep a one-cell
+    // margin and test translated intervals for countries crossing the seam.
+    const b = this.contours?.bounds;
+    if (b && d.y0 <= b.bottom && d.y1 >= b.top - 1) {
+      const k = this.map.wraps ? Math.ceil((b.left - 1 - d.x1) / this.map.width) : 0;
+      const dx = k * this.map.width;
+      if (d.x0 + dx <= b.right && d.x1 + dx >= b.left - 1) this.contours = undefined;
+    }
     this.ctx.putImageData(this.pixels, 0, 0, d.x0, d.y0, d.x1 - d.x0 + 1, d.y1 - d.y0 + 1);
     this.dirty = null;
     return true;
@@ -120,7 +127,7 @@ export class TerritoryLayer {
     for (const [id, path] of fills) {
       const rgb = this.colors[id] ?? [255, 255, 255];
       const alpha = mapDisplay.mode === "terrain" ? (this.selected === id ? 0.19 : 0.10) :
-        (this.selected === id ? 0.83 : 0.68) - fade * 0.13;
+        (this.selected === id ? 0.88 : 0.75) - fade * 0.12;
       ctx.fillStyle = `rgba(${rgb.join(",")},${alpha})`;
       ctx.fill(path);
     }
@@ -185,8 +192,13 @@ export class TerritoryLayer {
   }
 
   private shownAt(x: number, y: number): number {
-    const p = this.map.normalize(x, y);
-    return p ? this.shown[p[1] * this.map.width + p[0]] : 0;
+    const { width, height } = this.map;
+    if (y < 0 || y >= height) return 0;
+    if (x < 0 || x >= width) {
+      if (!this.map.wraps) return 0;
+      x = this.map.wrapX(x);
+    }
+    return this.shown[y * width + x];
   }
 }
 

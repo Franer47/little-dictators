@@ -7,6 +7,43 @@ export interface WindowBounds {
 }
 
 /**
+ * Elevation isolines cross between height samples, not along cell edges.
+ * Use the same diagonal for the two triangles in every square, so a saddle
+ * never produces crossing strokes. No extra contours across sea cliffs.
+ */
+export function elevationLines(bounds: WindowBounds, heightAt: (x: number, y: number) => number, interval: number): Path2D {
+  const path = new Path2D();
+  const triangle = (x: number, y: number, dx: number, dy: number, a: number, b: number, c: number): void => {
+    // Right angle at (x,y). Its two other vertices are (x+dx,y), (x,y+dy).
+    const low = Math.min(a,b,c), high = Math.max(a,b,c);
+    if (low < 0 || low === high) return;
+    for (let h = Math.max(1, Math.floor(low / interval) + 1) * interval; h <= high; h += interval) {
+      const across = (a < h) !== (b < h);
+      const down = (a < h) !== (c < h);
+      if (across) path.moveTo(x + dx * (h-a)/(b-a), y);
+      else path.moveTo(x, y + dy * (h-a)/(c-a));
+      if (across && down) path.lineTo(x, y + dy * (h-a)/(c-a));
+      else {
+        const t = (h-b)/(c-b);
+        path.lineTo(x + dx*(1-t), y + dy*t);
+      }
+    }
+  };
+  for (let y = bounds.top; y < bounds.bottom; y++) {
+    let a = heightAt(bounds.left-1, y-1), c = heightAt(bounds.left-1, y);
+    for (let x = bounds.left; x < bounds.right; x++) {
+      const b = heightAt(x, y-1), d = heightAt(x,y);
+      if (Math.max(a,b,c,d) >= interval) {
+        triangle(x-0.5, y-0.5, 1, 1, a,b,c);
+        triangle(x+0.5, y+0.5, -1, -1, d,c,b);
+      }
+      a=b; c=d;
+    }
+  }
+  return path;
+}
+
+/**
  * March over squares between four adjacent cell centres. At a corner the two
  * countries share one quadratic curve. Junctions meet at the centre, including
  * a four-way tie. The simulation still owns the exact input cells.
