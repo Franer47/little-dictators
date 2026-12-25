@@ -5,6 +5,13 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### Campaign preview
+- Founding now has 17 categories. Culture shapes names, while economic specialisation,
+  military tradition and a national weakness change starting strengths. The six ability
+  tiers run from common to mythic. Government and identity each have a 5.5% chance of a
+  rare branch until one is drawn. Golden legacies replace jackpots that doubled land,
+  population or wealth.
+
 ### Added
 - **A detailed test map:** "Earth (detailed, slow)" on the start screen, 6000 pixels wide (9×
   the pixels of the main map), so small countries get real shapes instead of a handful of

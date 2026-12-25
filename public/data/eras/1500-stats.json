@@ -300,6 +300,30 @@
       "fence-sitter": { "aggression": "-10", "stability": "+5" },
       "nothing-special": { "cohesion": "+5" }
     },
+    "economy": {
+      "granaries": {"food":"+15%","taxRate":"-5%"},
+      "guilds": {"development":"+9","adminCost":"+8%"},
+      "caravans": {"trade":"+12","taxRate":"+6%","defence":"-4"},
+      "fleets": {"naval":"+12","trade":"+8","food":"-4%"},
+      "mines": {"treasuryYears":"+45%","popularity":"-6"},
+      "banks": {"trade":"+6","adminCost":"-8%"}
+    },
+    "military": {
+      "pikes": {"defence":"+8","food":"-4%"},
+      "guard": {"armyQuality":"+12","soldierCost":"+15%","armyShare":"-10%"},
+      "riders": {"aggression":"+7","armyQuality":"+6","defence":"-5"},
+      "watch": {"soldierCost":"-12%","defence":"+5","armyQuality":"-4"},
+      "levy": {"recruitRate":"+20%","armyQuality":"-7","armyBudget":"+8%"},
+      "cadets": {"armyQuality":"+6","development":"+4","adminCost":"+5%"}
+    },
+    "weakness": {
+      "soil": {"food":"-10%"},
+      "clans": {"cohesion":"-8","stability":"-5"},
+      "debts": {"treasuryYears":"-25%"},
+      "bribes": {"taxRate":"-8%"},
+      "desertion": {"recruitRate":"-15%"},
+      "books": {"development":"-7"}
+    },
     "golden": {
       "wants-to-be-rich": { "taxRate": "+15%", "treasuryYears": "+50%", "trade": "+10", "development": "+5" },
       "world-police": { "armyShare": "+20%", "armyQuality": "+5", "aggression": "+10", "defence": "+5" },
@@ -317,9 +341,9 @@
       "raids-everyone": { "armyQuality": "+5", "trade": "-10", "aggression": "+25", "treasuryYears": "+20%" },
       "fanatical-army": { "recruitRate": "+20%", "armyQuality": "+15", "aggression": "+10", "defence": "+10" },
       "wants-world-to-suffer": { "popularity": "-10", "aggression": "+30", "stability": "-10" },
-      "double-land": { "food": "+10%" },
-      "double-people": { "recruitRate": "+10%" },
-      "double-wealth": { "development": "+5" }
+      "surveyors": {"food":"+12%"},
+      "sanctuary": {"growthRate":"+20%","popularity":"+6"},
+      "mint": {"taxRate":"+10%","adminCost":"-6%"}
     }
   }
 }
