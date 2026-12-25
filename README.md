@@ -50,7 +50,7 @@ The default **Brass** wheel has a calibrated rim and compass rose. **Retro pixel
 is also available. You can change the style between spins.
 
 The campaign opens in **1444**. Starting income and density estimates use the original circa-1500 data.
-There are **17 founding categories**. Choose **Spin the rest** at any time
+There are **18 founding categories**. Choose **Spin the rest** at any time
 to jump to review. A category can take several draws.
 
 | Draws | Results | What to look for |
@@ -59,7 +59,30 @@ to jump to review. A category can take several draws.
 | 5–7 | Land, population density, starting development | Area × density gives the population estimate. Multiply by output per person for GDP. Placement adjusts these estimates to the land you actually get. |
 | 8–10 | Economy, three distinct resources, military tradition | A specialist economy has trade-offs. A household guard costs more per soldier than a levy. |
 | 11–14 | Society, history, national talent, weakness | Society sets initial stability. Your earlier results affect the odds of each talent. |
-| 15–17 | Unique ability, destiny, golden spin | Abilities have activation conditions. Destiny influences popularity. The final chance depends on where the country sits on the nation chart. |
+| 15–17 | Unique ability, destiny, golden spin | Abilities have activation conditions. Destiny influences popularity. The golden chance depends on where the country sits on the nation chart. |
+| 18 | National wonder | Keep the spin or use **Take a request** for a preset premise. A request costs no rerolls and is recorded on the card. |
+
+### National wonders
+
+Each new country gets one wonder, with equal odds. The effect is nationwide.
+The landmark follows the centre of the country, and a matching building anywhere
+inside the borders strengthens it. Gain or lose the last such site in a treaty
+and the effect changes immediately. Existing saves keep their original countries.
+
+| Wonder | Stronger with | Benefit | Cost |
+|---|---|---|---|
+| Mega Factory | Iron mine | Two tool batches per iron batch, then three. Extra output rewards reliable iron supply and tool exports. | 20% more grain demand and 50% more iron capacity to fill |
+| Bread Volcano | Farm | 60% more grain, then 100% | Stability target falls by 10 |
+| Infinite Library | School | 60% faster learning, then 100% | 25% higher administration costs |
+| Walking Wall | Fort | 25 more defence, then 40 | 20% higher soldier costs |
+| Sky Harbour | Market | 25 more trade, then 40, with extra GDP from up to two partners | 20% higher administration costs |
+| Clockwork Nation | Workshop | New projects take two thirds of the usual time, then half, rounded up | 50% more tool demand |
+
+Try `?map=earth&seed=2009` and use **Spin the rest** for a small industrial
+country with iron and craft guilds. Compare the wonder in **Council** before
+and after building an iron mine. A workshop activates Master masons as well.
+
+### Founding odds
 
 Government and national identity each have a 5.5% rare branch until one triggers.
 That gives roughly 10.7% of countries a rare founding result before rerolls.

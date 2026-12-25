@@ -202,6 +202,7 @@ export class GameUi {
     } else if (e.code === "Escape") {
       if (this.province) return this.editProvince("cancel");
       if (this.brush) this.pickBrush(null);
+      else if (this.ctxMenu.hidden && this.panel) this.setPanel(null);
       this.ctxMenu.hidden = true;
     }
   }
@@ -336,7 +337,7 @@ export class GameUi {
           ${badge(b.icon, "#e6c25a")}
           <div class="gp-b-text"><div class="gp-b-name">${escapeHtml(b.name)} <span class="gp-site-count">×${count}</span></div>
             <div class="gp-b-eff">Next · ${escapeHtml(effects.join(", "))}</div>
-            <div class="gp-b-cost">${money(w.buildCost(id, b, queued))} · ${b.months} months</div>
+            <div class="gp-b-cost">${money(w.buildCost(id, b, queued))} · ${w.buildMonths(id, b)} months</div>
             ${status ? `<div class="gp-going">${status}</div>` : ""}</div>
           <button type="button" class="gp-btn" data-build="${b.id}" title="${escapeHtml(hint)}" ${unavailable ? "disabled" : ""}>${unavailable ? "No coast" : `${queue ? "Queue" : "Build"} <small>✦${cost}</small>`}</button>
         </div>`;

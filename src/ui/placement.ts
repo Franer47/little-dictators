@@ -825,7 +825,7 @@ export class Placement {
   /** The corner panel's numbers, if it shows a nation. */
   private refreshShownPanel(): void {
     const sheet = this.shownId ? this.sheets[this.shownId - 1] : undefined;
-    if (sheet) updateNationPanelStats(sheet, this.opts.stats);
+    if (sheet) updateNationPanelStats(sheet, this.opts.stats, this.world.markets[this.shownId - 1]?.wonder);
   }
 
   /** Moves the camera to a nation (e.g. from the news) and opens it. */
@@ -1060,6 +1060,7 @@ export class Placement {
     if (placed) {
       const sheet = this.sheets[placed.holding.id - 1];
       showNationPanel(placed.nation, this.opts.wheels, {
+        wonder: this.world.markets[placed.holding.id - 1]?.wonder,
         color: placed.color,
         stats: sheet ? { sheet, data: this.opts.stats } : undefined,
         land: { rolled: placed.holding.rolledArea, target: placed.holding.targetArea, actual: placed.holding.area },

@@ -6,6 +6,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 ## Unreleased
 
 ### National wonders
+- A country's card now shows its wonder and whether it has its matching site.
+  Build times reflect Clockwork Nation, including the workshop upgrade.
 - Every new country gets one of six equally likely national wonders on a
   guaranteed eighteenth wheel. At review, keep it or take a preset request.
   Requested wonders stay marked and survive other rerolls. Rerolling the
@@ -20,6 +22,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 - Open Stats without losing the Fill button on smaller laptop screens.
   After filling the map, use Save game to update Continue. Clearing the map
   now asks for confirmation.
+- Narrow windows keep placement buttons clear of the country card. First-month
+  trade uses starting relations immediately, including before a reload.
 - Campaign tests check trade, settlement ownership and buildings across a
   save and reload. Run `npm test` to include a full 392-year simulation.
 - Your people can discover 24 techniques automatically. Open Build and choose
@@ -27,15 +31,13 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   which benefits your nation already uses. World news announces pioneers.
 - Build iron mines to put idle smiths back to work. The Council flags shortages,
   and other nations now invest in mines when they need more iron.
-
 - The Council now holds votes on public schooling, guild charters and professional
   forces. See which estates support a proposal, what it costs and why opposition grows.
   Other countries pass and repeal their own laws.
-
 - Set taxes and work priorities in Council. Watch grain, iron and tools move across
   peaceful borders. A missing shipment can leave smiths idle or families short of food.
 
-### Campaign preview
+### Provinces and settlements
 - Open **Brushes → Edit provinces** to split, rename, paint or merge provinces.
   Inspect their towns, buildings and area while the game is paused. Apply your
   changes to save the layout. Newly captured land joins nearby provinces.

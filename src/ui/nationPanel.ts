@@ -6,6 +6,8 @@
 
 import "./nationPanel.css";
 import { describeOutcome, type Nation } from "../game/nation.ts";
+import { isRequested } from "../game/reroll.ts";
+import type { Wonder } from "../sim/wonders.ts";
 import { resultGroups, type WheelData } from "../game/wheels.ts";
 import type { StatSheet, StatsData } from "../game/stats.ts";
 import { escapeHtml, nationFlag, formatText, hideTips, hoverTips, nationChart, oddsText, outcomeTip } from "./uiBits.ts";
@@ -13,6 +15,7 @@ import { loadPref, savePref } from "./prefs.ts";
 import { badge, ideologyColor, scoreColor, statIcon } from "./icons.ts";
 
 export interface PanelExtras {
+  wonder?: Wonder;
   /** The nation's colour, shown as its flag. */
   color?: string;
   /**
@@ -57,7 +60,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
           return `<tr data-wheel="${escapeHtml(r.wheelId)}" tabindex="0"${r.rare ? ' class="np-rare"' : r.golden || r.estimate?.boost ? ' class="np-golden"' : ""}>
             <th scope="row">${escapeHtml(r.resultName)}</th>
             <td><div class="np-result">${escapeHtml(main)}</div>${sub ? `<div class="np-est">${escapeHtml(sub)}</div>` : ""}</td>
-            <td class="np-odds">${text("recordOdds", { chance: oddsText(r.chance * (r.exactChance ?? 1)) })}</td>
+            <td class="np-odds">${isRequested(r) ? "Requested" : text("recordOdds", { chance: oddsText(r.chance * (r.exactChance ?? 1)) })}</td>
           </tr>`;
         })
         .join("");
@@ -91,6 +94,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
       ${nationFlag(nation.name, extras.color, nation)}
       <span class="np-text">
         <span class="np-name"></span>
+        ${nation.results.wonder ? `<span class="np-wonder" title="${escapeHtml(nation.results.wonder.blurb ?? "")}">✦ ${escapeHtml(nation.results.wonder.label)}<b${extras.wonder?.boosted ? "" : " hidden"}>Boosted</b></span>` : ""}
         <ul class="np-facts">${landFact}${facts}</ul>
       </span>
     </button>`;
@@ -120,7 +124,7 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
   // Point at a row (or tab to it) to see what the result means.
   hoverTips(record, "tr[data-wheel]", (row) => {
     const outcome = nation.results[row.dataset.wheel ?? ""];
-    return outcome ? outcomeTip(outcome, data.text.tipOdds ?? "Odds: {chance}") : null;
+    return outcome ? outcomeTip(outcome, isRequested(outcome) ? "Chosen by request" : data.text.tipOdds ?? "Odds: {chance}") : null;
   });
   if (statsEl && extras.stats) {
     shownSheet = extras.stats.sheet;
@@ -155,10 +159,12 @@ function abilityLine(sheet: StatSheet): string {
  * New numbers for the nation the panel shows (a month passed): only the stats are redrawn, so
  * the panel doesn't jump and a pinned breakdown stays open.
  */
-export function updateNationPanelStats(sheet: StatSheet, data: StatsData): void {
+export function updateNationPanelStats(sheet: StatSheet, data: StatsData, wonder?: Wonder): void {
   const body = document.querySelector<HTMLElement>("#nation-panel .np-stats-body");
   if (!body) return;
   shownSheet = sheet;
+  const boosted = document.querySelector<HTMLElement>("#nation-panel .np-wonder b");
+  if (boosted) boosted.hidden = !wonder?.boosted;
   const ability = document.querySelector<HTMLElement>("#nation-panel .np-ability");
   if (ability) ability.innerHTML = abilityLine(sheet);
   const pinned = body.querySelector<HTMLElement>(".tip-pinned")?.dataset.stat;
@@ -186,7 +192,7 @@ export function landText(land: { rolled: number; target?: number; actual?: numbe
 
 /** The stat sheet box: the stats in their groups, each with its breakdown on hover. */
 function statsBox(sheet: StatSheet, data: StatsData): string {
-  const open = loadPref<boolean>("statsOpen", true);
+  const open = loadPref<boolean>("statsOpen", window.innerWidth > 940);
   return `<div class="np-stats${open ? "" : " collapsed"}">
     <button type="button" class="np-stats-toggle" aria-expanded="${open}" title="Show or hide the stat sheet">Stats <span aria-hidden="true">▾</span></button>
     <div class="np-stats-body">${statsGroups(sheet, data)}</div>
