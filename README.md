@@ -582,6 +582,27 @@ All the numbers (clock speed, influence, building costs and effects, what comput
 do, war and peace rules) are in **`public/data/eras/1500-sim.json`**, with notes in plain
 words.
 
+### Automatic discoveries
+
+Open **Build → Discoveries** to see the next technique in each field, the
+estimated year at today's pace, and a dated list of permanent benefits.
+The same 24 techniques are available to every state. Each technique needs
+its predecessor and has an earliest starting year. Every month, progress
+reflects development, schools and local activity.
+
+| Field | What helps |
+|---|---|
+| Agriculture | Farms and grain production per resident |
+| Industry | Workshops and domestic tool production relative to demand |
+| Commerce | Markets, ports and active trading partners |
+| Military | Forts, barracks and wartime experience |
+
+Discoveries automatically change the relevant statistics. Existing stat caps
+apply. World news reports your discoveries and the first state to adopt each
+technique. Save files include progress and adoption dates. A breakaway state
+inherits its parent’s knowledge. Saves from before this feature begin with
+empty records. The costs, dates and effects live in `src/sim/discoveries.ts`.
+
 ## Controls
 
 | Action | Input |

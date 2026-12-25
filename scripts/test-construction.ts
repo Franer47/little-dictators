@@ -12,6 +12,8 @@ import { parseSimData } from "../src/sim/simData.ts";
 import { settle, urbanPopulation } from "../src/sim/settlements.ts";
 import { siteBenefit, World } from "../src/sim/world.ts";
 import { goods, setPolicy } from "../src/sim/markets.ts";
+import { branches, fields, learningRates } from "../src/sim/discoveries.ts";
+import { discoveriesHtml } from "../src/ui/discoveries.ts";
 
 const data = (name: string) => JSON.parse(readFileSync(new URL(`../public/${name}.json`, import.meta.url), "utf8"));
 
@@ -42,6 +44,40 @@ function scenario() {
   for (const country of w.live) country.thinkMonth = 0;
   return w;
 }
+
+test("discoveries advance through activity, respect era limits and survive a save", () => {
+  const w = scenario();
+  const l = w.live[0];
+  const m = w.markets[0];
+  const rates = learningRates(l, m, false);
+  assert.ok(learningRates(l, m, true).military > rates.military);
+  const scholarly = learningRates({ ...l, buildings: { school: 2 } }, m, false);
+  for (const field of fields) assert.ok(scholarly[field] > rates[field]);
+  assert.ok(learningRates({ ...l, buildings: { farm: 1 } }, m, false).husbandry > rates.husbandry);
+  assert.ok(learningRates({ ...l, buildings: { workshop: 1 } }, m, false).industry > rates.industry);
+  assert.match(discoveriesHtml(w, true), /Water mills/);
+  assert.equal(l.knowledge, undefined);
+  for (const nation of w.live) nation.knowledge = {
+    industry: { progress: branches.industry.steps[0].cost - 0.001, years: [] },
+    military: { progress: 0, years: [1444] },
+  };
+  const news = w.tick().events.filter(e => e.text.includes("Water mills"));
+  assert.equal(news.length, 1);
+  for (const nation of w.live) {
+    assert.deepEqual(nation.knowledge?.industry?.years, [1444]);
+    assert.equal(nation.knowledge?.military?.progress, 0);
+  }
+  const gdp = w.sheets[0].stats.gdp;
+  assert.match(gdp.why.join(" "), /Water mills/);
+  assert.match(discoveriesHtml(w, true), /Opens in 1490/);
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.deepEqual(restored.live[0].knowledge, l.knowledge);
+  assert.equal(restored.sheets[0].stats.gdp.value, gdp.value);
+  restored.live[0].knowledge = undefined;
+  restored.recompute();
+  assert.ok(restored.sheets[0].stats.gdp.value < gdp.value);
+});
 
 test("council policies change public support, taxes and jobs, then survive a reload", () => {
   const w = scenario();

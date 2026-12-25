@@ -23,6 +23,7 @@ import { capitalOf, fieldStrength, organizeArmies, type ArmyLive, type Stance } 
 import { stabilityEffect, stabilityEvent, stabilityLines, startStability, updateStability, type StabilityLive } from "./stability.ts";
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
 import { applyMarket, clearMarkets, type Market, type Policy } from "./markets.ts";
+import { advanceDiscoveries, applyDiscoveries, type Knowledge } from "./discoveries.ts";
 
 /** What the world needs to know about a nation on the map (the placement screen's PlacedNation). */
 export interface WorldNation {
@@ -41,6 +42,8 @@ export interface DivisionLive {
 
 /** A nation's state that changes as time runs. */
 export interface NationLive {
+  /** Research progress and adoption years, absent in older saves. */
+  knowledge?: Knowledge;
   /** A missing policy in an older save means balanced work and standard taxes. */
   policy?: Policy;
   alive: boolean;
@@ -346,6 +349,7 @@ export class World {
     const mods: LiveState["mods"] = [];
     const output: LiveState["output"] = [];
     applyMarket(this.markets[id - 1], l.policy, mods, output);
+    applyDiscoveries(l.knowledge, mods, output);
     if (l.towns?.length) output.push({ label: "Urban productivity", share: urbanProductivity(l) });
     for (const b of this.sim.buildings) {
       const count = l.buildings[b.id] ?? 0;
@@ -519,12 +523,15 @@ export class World {
     const mine = this.mineId;
     const wasAlive = this.alive(mine);
     const g = this.sim.growth;
+    const fighting = new Set<number>();
+    for (const war of this.wars) for (const id of [...war.attackers, ...war.defenders]) fighting.add(id);
 
     this.live.forEach((l, i) => {
       if (!l.alive) return;
       const id = i + 1;
       const s = this.sheets[i];
       // Money, people and development.
+      advanceDiscoveries(this, id, fighting.has(id));
       const wasInDebt = l.treasury < 0;
       l.treasury += s.stats.net.value / 12;
       if (wasInDebt !== (l.treasury < 0)) this.touch(id);
@@ -1027,6 +1034,7 @@ export class World {
       population: 0,
       treasury: 0,
       development: lf.development,
+      knowledge: structuredClone(lf.knowledge),
       buildings: {},
       building: [],
       sites: [],

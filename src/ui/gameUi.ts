@@ -15,6 +15,7 @@ import { loadPref, savePref } from "./prefs.ts";
 import { setMonthProgress } from "./nationBar.ts";
 import { councilHtml } from "./council.ts";
 import { setPolicy } from "../sim/markets.ts";
+import { discoveriesHtml } from "./discoveries.ts";
 
 export interface GameHost {
   world(): World;
@@ -58,6 +59,7 @@ export class GameUi {
   private brush: Brush | null = null;
   private brushSize = 1;
   private message: Decision | null = null;
+  private discoveriesOpen = false;
   private eventFilter: "near" | "all" = "near";
   private pickingNation = false;
   /** Big news about your nation waiting to be shown (one letter at a time; the game pauses). */
@@ -91,7 +93,7 @@ export class GameUi {
     }
     this.menu.innerHTML = `
       <button type="button" data-open="council" title="Set taxes and work priorities, inspect trade">${badge("scales", "#83d3b2")}<span>Council</span></button>
-      <button type="button" data-open="build" title="Buildings: push your nation to build">${badge("columns", "#e6c25a")}<span>Build</span></button>
+      <button type="button" data-open="build" title="Buildings and discoveries">${badge("columns", "#e6c25a")}<span>Build</span></button>
       <button type="button" data-open="army" title="Your armies">${badge("swords", "#e0604f")}<span>Army</span></button>
       <button type="button" data-open="wars" title="Wars, allies and neighbours">${badge("flag", "#b494ec")}<span>Wars</span></button>
       <button type="button" data-open="brush" title="Paint the map with influence">${badge("trend", "#62b0e6")}<span>Brushes</span></button>
@@ -222,6 +224,7 @@ export class GameUi {
 
   setPanel(p: Panel): void {
     this.panel = p;
+    this.discoveriesOpen = false;
     if (p) this.host.openArmy(0);
     if (p !== "brush") this.pickBrush(null);
     for (const b of this.menu.querySelectorAll<HTMLElement>("[data-open]")) b.classList.toggle("on", b.dataset.open === p);
@@ -263,8 +266,10 @@ export class GameUi {
     const header = (title: string, kicker: string): string =>
       `<header><div><span class="gp-kicker">${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2></div><button type="button" class="gp-close" data-act="close" title="Close (Esc)">×</button></header>`;
     const influence = `<div class="gp-influence" title="Influence: what you spend to push your nation. You earn more each month when it's stable and likes its ruler.">${icon("star")} <b>${Math.floor(w.influence)}</b> influence</div>`;
-    if (this.panel === "build") this.box.innerHTML = header("Construction", "National works") + influence + msg + this.buildHtml(w);
-    else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + councilHtml(w);
+    if (this.panel === "build") {
+      this.box.innerHTML = header(this.discoveriesOpen ? "Discoveries" : "Construction", "National works") +
+        discoveriesHtml(w, this.discoveriesOpen) + (this.discoveriesOpen ? "" : influence + msg + this.buildHtml(w));
+    } else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + councilHtml(w);
     else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
@@ -404,6 +409,11 @@ export class GameUi {
     const d = el.dataset;
     let decision: Decision | null = null;
     if (d.act === "close") return this.setPanel(null);
+    if (d.works) {
+      this.discoveriesOpen = d.works === "discoveries";
+      this.box.scrollTop = 0;
+      return this.renderPanel();
+    }
     if (d.policy && d.choice) {
       setPolicy(w, d.policy, d.choice);
       this.host.afterPush();
