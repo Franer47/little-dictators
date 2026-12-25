@@ -18,8 +18,8 @@ import { loadPref, savePref } from "./prefs.ts";
 import { setMonthProgress } from "./nationBar.ts";
 import { councilHtml } from "./council.ts";
 import { reformIds, vote, type ReformId } from "../sim/reforms.ts";
-import { setPolicy } from "../sim/markets.ts";
 import { discoveriesHtml } from "./discoveries.ts";
+import { mineYield, setPolicy } from "../sim/markets.ts";
 
 export interface GameHost {
   world(): World;
@@ -320,6 +320,10 @@ export class GameUi {
           return `${value} ${label}`;
         });
         if (b.output) effects.unshift(`${signed(b.output * 100)}% base GDP`);
+        if (b.id === "mine") {
+          const extra = (mineYield(committed + 1) / mineYield(committed) - 1) * 100;
+          effects.unshift(`+${Number(extra.toPrecision(2))}% iron per miner`);
+        }
         const status = [
           going.length ? `${going.length} underway · next in ${Math.min(...going.map((x) => x.monthsLeft))} mo` : "",
           queued ? `${queued} queued` : "",

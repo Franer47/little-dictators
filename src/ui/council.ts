@@ -65,7 +65,7 @@ function economyHtml(w: World): string {
   const partners = [...m.partners].sort((a, b) => b[1] - a[1]);
   const routes = partners.slice(0, 3).map(([id]) => `<button type="button" class="gp-link" data-nation="${id}">${escapeHtml(w.name(id))}</button>`).join(" · ");
   const advice = f.food < 0 ? "Grain is scarce. Prioritise fields or build farms."
-    : m.jobs.idle ? "A lack of iron leaves smiths idle. Seek friendly neighbours with surplus ore."
+    : m.jobs.idle ? "A lack of iron leaves smiths idle. Build an iron mine or seek friendly neighbours with surplus ore."
     : supplied(m.goods.tools) < 0.995 ? "Tools are scarce. Build workshops or prioritise forges."
     : "Local production and trade meet demand.";
   return `

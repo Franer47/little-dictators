@@ -81,6 +81,21 @@ test("discoveries advance through activity, respect era limits and survive a sav
   assert.ok(restored.sheets[0].stats.gdp.value < gdp.value);
 });
 
+test("a completed iron mine puts idle smiths to work and increases tool supply", () => {
+  const w = scenario();
+  w.live[0].treasury = 1e9;
+  const before = w.markets[0];
+  assert.ok(before.jobs.idle > 0);
+  assert.equal(w.pushBuild("mine").ok, true);
+  assert.equal(w.markets[0].goods.iron.made, before.goods.iron.made);
+  for (let i = 0; i < w.buildingSpec("mine")!.months; i++) w.tick();
+  assert.equal(w.live[0].buildings.mine, 1);
+  const after = w.markets[0];
+  assert.ok(after.goods.iron.made / after.jobs.miners > before.goods.iron.made / before.jobs.miners);
+  assert.ok(after.jobs.idle < before.jobs.idle);
+  assert.ok(after.goods.tools.made > before.goods.tools.made);
+});
+
 test("estate votes, treasury and a completed building gate reforms, then a vote survives a save", () => {
   const w = scenario();
   const player = w.live[0];

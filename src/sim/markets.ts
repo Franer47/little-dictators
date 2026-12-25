@@ -5,6 +5,10 @@ import type { LiveState, ModSet } from "../game/stats.ts";
 import { Terrain } from "../map/terrain.ts";
 import type { World } from "./world.ts";
 
+export function mineYield(sites: number): number {
+  return 1 + 0.24 * Math.log1p(sites);
+}
+
 export const priorities = {
   balanced: { label: "Balanced", hint: "Split labour between fields, mines and forges.", farm: 0.52, mine: 0.08, smith: 0.14 },
   grain: { label: "Fields", hint: "Grow more grain with fewer miners and smiths.", farm: 0.64, mine: 0.05, smith: 0.09 },
@@ -68,7 +72,7 @@ function produce(w: World, i: number): Market {
   return {
     goods: {
       grain: batch(farmers * fertility / 215, people / 1000),
-      iron: batch(miners * ore / 290, smiths * output / 530),
+      iron: batch(miners * ore * mineYield(l.buildings.mine ?? 0) / 290, smiths * output / 530),
       tools: batch(0, people / 8200),
     },
     jobs: { farmers, miners, smiths, idle: 0 },

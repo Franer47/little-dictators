@@ -37,6 +37,7 @@
   "buildings": {
     "about": "Each project adds one site. The first five sites of each kind give full benefits, then bonuses grow logarithmically. 'output' is extra GDP as a share of base output. The price in years of revenue grows with the square root of the same kind already built or underway. Larger workforces can run more projects at a lower share of revenue. Ports require a coast.",
     "farm": { "name": "Farm", "icon": "wheat", "about": "Fields, mills and granaries.", "costYears": 0.28, "costGrowth": 0.45, "months": 8, "output": 0.01, "effects": { "food": "+8%", "growthRate": "+3%" } },
+    "mine": { "name": "Iron mine", "icon": "mountain", "about": "Miners supply smiths with iron. Hills and ore deposits improve the yield.", "costYears": 0.42, "costGrowth": 0.45, "months": 10, "output": 0.02, "effects": { "development": "+1" } },
     "market": { "name": "Market", "icon": "scales", "about": "Market squares, fairs and toll roads.", "costYears": 0.38, "costGrowth": 0.45, "months": 9, "output": 0.025, "effects": { "trade": "+6", "taxRate": "+4%" } },
     "workshop": { "name": "Workshop", "icon": "coin", "about": "Smithies, looms and mills: the factories of 1500.", "costYears": 0.48, "costGrowth": 0.45, "months": 12, "output": 0.06, "effects": { "taxRate": "+6%", "development": "+2", "trade": "+2" } },
     "fort": { "name": "Fort", "icon": "shield", "about": "Walls, towers and garrisons.", "costYears": 0.46, "costGrowth": 0.45, "months": 12, "effects": { "defence": "+8", "stability": "+1" } },

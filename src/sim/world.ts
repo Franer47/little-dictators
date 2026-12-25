@@ -873,12 +873,12 @@ export class World {
     if (block || l.buildQueue?.length) {
       (l.buildQueue ??= []).push(b.id);
       const why = block === "busy" ? "all crews are busy" : block === "money" ? `it needs ${money(this.buildCost(id, b, queued))}` : "others are ahead of it";
-      return { ok: true, reason: `Ordered: a ${b.name} is in the queue (number ${l.buildQueue.length}); it starts as soon as it can (now ${why}).` };
+      return { ok: true, reason: `${b.name} is number ${l.buildQueue.length} in the queue. Work will start as soon as possible (${why}).` };
     }
     const cost = this.buildCost(id, b);
     this.startBuilding(id, b);
     this.recompute();
-    return { ok: true, reason: `Agreed: building a ${b.name} for ${money(cost)}, ready in ${b.months} months.` };
+    return { ok: true, reason: `${b.name} costs ${money(cost)} and will be ready in ${b.months} months.` };
   }
 
   /**

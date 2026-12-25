@@ -151,6 +151,9 @@ function want(w: World, id: number, b: BuildingSpec): number {
     case "market":
       score += st.trade.value / 30 + (ideology === "mercantile" || gov === "merchant-republic" ? 2 : 0);
       break;
+    case "mine":
+      score += w.markets[id - 1]?.jobs.idle ? 4 : 0.5;
+      break;
     case "workshop":
       score += 1 + st.development.value / 40;
       break;
@@ -170,7 +173,7 @@ function want(w: World, id: number, b: BuildingSpec): number {
       score += st.stability.value < 40 ? 3 : st.popularity.value < 40 ? 1.5 : 0;
       break;
   }
-  if (id === w.mineId && w.paintedOn(id, 3) && ["farm", "market", "workshop", "school"].includes(b.id)) score += 1.5;
+  if (id === w.mineId && w.paintedOn(id, 3) && ["farm", "market", "mine", "workshop", "school"].includes(b.id)) score += 1.5;
   return (score * (0.75 + w.rng.next() * 0.5)) / (1 + count);
 }
 

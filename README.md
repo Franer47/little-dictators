@@ -354,7 +354,8 @@ the usual distribution. These decisions take effect immediately and persist in s
 
 Farmers grow grain. Miners supply iron and each batch of iron lets smiths produce one
 batch of tools. A shortage leaves smiths idle. Plains, grain, rice and farms improve
-harvests. Hills, copper, iron and mining traditions help supply iron. Workshops and
+harvests. Hills, copper, iron and mining traditions help supply iron. Building an iron
+mine raises output per miner, with a smaller gain for each extra mine. Workshops and
 guilds let smiths process more of it. Households trade surplus goods across peaceful
 borders when relations exceed −50. The market shows monthly batches, net imports
 or exports and a price index where 100 means demand is met exactly.
