@@ -5,6 +5,11 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### National activity
+- Open the live summary by the map controls to follow construction, waiting
+  orders, division training, the next vote and the nearest discovery. Select a
+  project to locate its site or a waiting order to open the relevant panel.
+
 ### Map
 - Coastlines and rivers stay distinct from the land as you zoom. Elevation
   lines reveal mountain slopes up close. Borders stay sharp at normal zoom.
