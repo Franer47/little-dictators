@@ -1,18 +1,18 @@
-// Draws who owns what: a see-through colour over each nation's land, with a darker line
-// along its edge (borders with other nations and coasts), like OpenFront.
+// A political wash over the relief with coastlines and shared borders.
 //
 // It keeps its own copy of the ownership grid ("shown"), so the growth animation can
 // reveal a nation's pixels a few at a time while the game already knows the final result.
 // Only the pixels that changed (and their neighbours) are repainted, then only that
 // rectangle is copied to the image, so a new nation doesn't redraw the whole map.
 
+import { mapDisplay } from "./mapDisplay.ts";
 import type { GameMap } from "../map/gameMap.ts";
 import type { Territory } from "../game/territory.ts";
 import { buildContours } from "./contours.ts";
 import type { MapView } from "./mapRenderer.ts";
 
-const FILL_ALPHA = 105;
-const FILL_ALPHA_SELECTED = 150;
+const FILL_ALPHA = 174;
+const FILL_ALPHA_SELECTED = 212;
 const BORDER_ALPHA = 235;
 
 export class TerritoryLayer {
@@ -24,6 +24,7 @@ export class TerritoryLayer {
   /** Colour per nation id: [r, g, b]. */
   private colors: [number, number, number][] = [];
   private selected = 0;
+  private borders = mapDisplay.borders;
   private contours?: ReturnType<typeof buildContours>;
   private dirty: { x0: number; y0: number; x1: number; y1: number } | null = null;
 
@@ -77,6 +78,12 @@ export class TerritoryLayer {
 
   /** Copies the changed rectangle to the image. Returns true if anything changed. */
   flush(): boolean {
+    if (this.borders !== mapDisplay.borders) {
+      this.borders = mapDisplay.borders;
+      const width = this.map.width;
+      for (let i = 0; i < this.shown.length; i++)
+        if (this.shown[i]) this.repaint(i % width, Math.floor(i / width));
+    }
     const d = this.dirty;
     if (!d) return false;
     this.contours = undefined;
@@ -104,10 +111,11 @@ export class TerritoryLayer {
     const { fills, country, coast, highlight } = this.contours;
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, offsetX, offsetY);
-    const fade = Math.min(1, (scale / dpr - 4) / 10);
+    const fade = Math.max(0, Math.min(1, (scale / dpr - 3) / 10));
     for (const [id, path] of fills) {
       const rgb = this.colors[id] ?? [255, 255, 255];
-      const alpha = (this.selected === id ? 0.61 : 0.46) - fade * 0.12;
+      const alpha = mapDisplay.mode === "terrain" ? (this.selected === id ? 0.19 : 0.10) :
+        (this.selected === id ? 0.83 : 0.68) - fade * 0.13;
       ctx.fillStyle = `rgba(${rgb.join(",")},${alpha})`;
       ctx.fill(path);
     }
@@ -116,10 +124,11 @@ export class TerritoryLayer {
       ctx.lineWidth = width * dpr / scale;
       ctx.stroke(line);
     };
+    if (!mapDisplay.borders) { ctx.restore(); return; }
     ctx.lineCap = "round";
     stroke(coast, "rgba(27,44,49,.65)", 1.05);
-    stroke(country, "rgba(255,245,216,.57)", 2.65);
-    stroke(country, "rgba(37,30,26,.86)", 1.25);
+    stroke(country, "rgba(255,245,216,.60)", 2.2);
+    stroke(country, "rgba(39,29,37,.86)", 1.03);
     stroke(highlight, "#362b21", 3.7);
     stroke(highlight, "#ffe8a8", 2);
     ctx.restore();
@@ -144,13 +153,17 @@ export class TerritoryLayer {
       data[o + 3] = 0;
     } else {
       const [r, g, b] = this.colors[id] ?? [255, 255, 255];
-      // An edge pixel: a side neighbour belongs to someone else (or nobody, e.g. the sea).
-      const edge =
-        this.shownAt(x - 1, y) !== id || this.shownAt(x + 1, y) !== id || this.shownAt(x, y - 1) !== id || this.shownAt(x, y + 1) !== id;
+      // A shared political border takes only one source pixel. The coast
+      // includes all four sides, since water has no political colour.
+      const selected = this.selected === id;
+      const edge = this.borders && (
+        this.shownAt(x - 1, y) !== id || this.shownAt(x, y - 1) !== id ||
+        (selected ? this.shownAt(x + 1, y) !== id || this.shownAt(x, y + 1) !== id :
+          !this.shownAt(x + 1, y) || !this.shownAt(x, y + 1)));
       if (edge) {
-        data[o] = r * 0.6;
-        data[o + 1] = g * 0.6;
-        data[o + 2] = b * 0.6;
+        data[o] = selected ? 255 : r * 0.28 + 18;
+        data[o + 1] = selected ? 218 : g * 0.28 + 18;
+        data[o + 2] = selected ? 136 : b * 0.28 + 25;
         data[o + 3] = BORDER_ALPHA;
       } else {
         data[o] = r;

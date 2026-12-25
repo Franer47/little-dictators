@@ -1,3 +1,5 @@
+import { mapDisplay } from "./mapDisplay.ts";
+import { lonLatToPixel } from "../map/projection.ts";
 import { paintTerrain } from "./terrainColors.ts";
 import type { GameMap } from "../map/gameMap.ts";
 import type { Camera } from "./camera.ts";
@@ -86,7 +88,7 @@ export class MapRenderer {
     const dpr = window.devicePixelRatio || 1;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = "#1b3354";
+    ctx.fillStyle = "#0e2c41";
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
     // Map pixels -> device pixels.
@@ -99,7 +101,9 @@ export class MapRenderer {
     // On a wrapping map, draw one copy of the map per visible "Earth" side by side.
     // Each copy's edges are rounded to whole device pixels so neighbouring copies
     // meet exactly, with no thin seam of background between them.
-    const detail = !this.reducedEffects && camera.zoom >= 4;
+    // Bound the contour pass by its on-screen sample count, including on 4K monitors.
+    const detail = !this.reducedEffects && camera.zoom >= 2.25 &&
+      camera.viewWidth * camera.viewHeight / (camera.zoom * camera.zoom) < 420_000;
     const view: MapView = { scale, offsetX, offsetY, dpr, copies, mapWidth: width, screenWidth: this.canvas.width,
       screenHeight: this.canvas.height, reducedEffects: this.reducedEffects };
     const top = Math.round(offsetY);
@@ -110,13 +114,16 @@ export class MapRenderer {
       if (!detail) layers.push(this.territory.image);
     }
     for (const layer of layers) {
-      ctx.imageSmoothingEnabled = !this.reducedEffects && (layer === this.mapImage || scale < 1);
+      ctx.imageSmoothingEnabled = !this.reducedEffects || scale < 1;
+      ctx.globalAlpha = layer !== this.mapImage && mapDisplay.mode === "terrain" ? 0.21 : 1;
       for (const k of copies) {
         const left = Math.round(offsetX + k * width * scale);
         const right = Math.round(offsetX + (k + 1) * width * scale);
         ctx.drawImage(layer, left, top, right - left, bottom - top);
       }
+      if (layer === this.mapImage && !this.reducedEffects) this.drawGraticule(view);
     }
+    ctx.globalAlpha = 1;
 
     if (detail) this.territory?.drawContours(ctx, view);
     ctx.imageSmoothingEnabled = false;
@@ -138,7 +145,37 @@ export class MapRenderer {
     }
   }
 
-  /** `px` is one CSS pixel in map pixels, for line widths that stay the same at any zoom. */
+  private drawGraticule(v: MapView): void {
+    const { ctx, map } = this;
+    const { offsetX, offsetY, scale, dpr } = v;
+    const zoom = scale / dpr;
+    const step = zoom < 0.8 ? 30 : zoom < 3 ? 15 : zoom < 10 ? 5 : 1;
+    ctx.save();
+    ctx.beginPath();
+    for (const k of v.copies) {
+      const left = offsetX + k * map.width * scale;
+      const right = left + map.width * scale;
+      const bottom = offsetY + map.height * scale;
+      for (let lon = -180; lon < 180; lon += step) {
+        const x = left + (lon + 180) * map.width * scale / 360;
+        if (x < 0 || x > v.screenWidth) continue;
+        ctx.moveTo(x, offsetY);
+        ctx.lineTo(x, bottom);
+      }
+      for (let lat = -90; lat <= 90; lat += step) {
+        if (lat < map.meta.latBottom || lat > map.meta.latTop) continue;
+        const y = offsetY + lonLatToPixel(map.meta, 0, lat)[1] * scale;
+        if (y < 0 || y > v.screenHeight) continue;
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+      }
+    }
+    ctx.lineWidth = dpr * 0.8;
+    ctx.strokeStyle = "rgba(212,236,220,.13)";
+    ctx.stroke();
+    ctx.restore();
+  }
+
   private drawPreview(preview: PlacementPreview, hx: number, hy: number, px: number, copies: number[]): void {
     const { ctx } = this;
     for (const k of copies) {

@@ -144,7 +144,9 @@ export class Placement {
     this.worldLayer = new WorldLayer(opts.requestRender, "buildings");
     this.warLayer = new WorldLayer(opts.requestRender, "wars");
     const wonders = new WonderLayer(() => this.world, () => !opts.reducedMotion && !!this.ui.speed, opts.requestRender);
-    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, wonders, new SettlementLayer(() => this.world, wonders.occupied), this.armyLayer, this.effects, this.warLayer);
+    this.labelLayer.obstacles = wonders.occupied;
+    this.labelLayer.armies = () => this.armyLayer.tokens;
+    opts.renderer.overlays.push(this.paintLayer, this.worldLayer, wonders, this.labelLayer, new SettlementLayer(() => this.world, this.labelLayer.occupied), this.armyLayer, this.effects, this.warLayer);
     this.build();
     const mine = (): PlacedNation | undefined => this.nations.find((n) => n.mine);
     initNationBar({
@@ -584,7 +586,7 @@ export class Placement {
     const t0 = performance.now();
     this.refreshDivisions(true);
     const spots = labelSpots(map, this.territory.owner, this.nations.length);
-    this.labelLayer.set(this.nations.map((n, i) => ({ text: this.world.alive(i + 1) || !this.world.live[i] ? mapName(n.nation.name) : "", spot: spots[i] })));
+    this.labelLayer.set(this.nations.map((n, i) => ({ text: this.world.alive(i + 1) || !this.world.live[i] ? mapName(n.nation.name) : "", spot: spots[i], country: n })));
     if (import.meta.env.DEV && this.nations.length > 50) console.log(`Armies (${this.armyLayer.tokens.length}) and names: ${Math.round(performance.now() - t0)} ms`);
     this.opts.requestRender();
   }

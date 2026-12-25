@@ -1,3 +1,4 @@
+import { mapDisplay } from "./mapDisplay.ts";
 import type { MapOverlay, MapView } from "./mapRenderer.ts";
 import type { World } from "../sim/world.ts";
 import { wonderArt, wonderNames, type WonderId } from "./wonderArt.ts";
@@ -34,7 +35,7 @@ export class WonderLayer implements MapOverlay {
   draw(ctx: CanvasRenderingContext2D, v: MapView): void {
     this.occupied.length = 0;
     const zoom = v.scale / v.dpr;
-    if (zoom < 0.6) return;
+    if (!mapDisplay.wonders || zoom < 0.6) return;
     const w = this.world();
     const mine = w.mineId;
     const active = !v.reducedEffects && this.animate();

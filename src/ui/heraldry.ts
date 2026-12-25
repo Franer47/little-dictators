@@ -23,7 +23,7 @@ function variant(value: string, count: number): number {
 }
 
 /** Identical in every panel, including older saves. Only vetted paths and colours become markup. */
-export function heraldry(nation: Nation, color: string): string {
+export function flagDesign(nation: Nation, color: string) {
   const { government, culture, ideology, religion } = nation.results;
   const field = /^#[0-9a-f]{6}$/i.test(color) ? color : "#63666c";
   const layout = variant(`${culture?.sliceId}/${religion?.sliceId}`, divisions.length);
@@ -34,8 +34,13 @@ export function heraldry(nation: Nation, color: string): string {
   const rgb = Number.parseInt(field.slice(1), 16);
   const light = 0.3 * (rgb >> 16) + 0.59 * ((rgb >> 8) & 255) + 0.11 * (rgb & 255);
   const metal = nation.results.golden?.golden ? "#ffd276" : "#fff0c8";
+  return { field, ink, metal, division: divisions[layout], contrast: light > 142 ? ink : metal, charge: charges[mark] };
+}
+
+export function heraldry(nation: Nation, color: string): string {
+  const { field, ink, metal, division, contrast, charge } = flagDesign(nation, color);
   return `<path d="M0 0h22v13H0z" fill="${field}"/>
-    <path d="${divisions[layout]}" fill="${light > 142 ? ink : metal}"/>
+    <path d="${division}" fill="${contrast}"/>
     <circle cx="11" cy="6.5" r="4.3" fill="${ink}" stroke="${metal}" stroke-width=".5"/>
-    <path transform="translate(11 6.5)" d="${charges[mark]}" fill="${metal}" fill-rule="evenodd"/>`;
+    <path transform="translate(11 6.5)" d="${charge}" fill="${metal}" fill-rule="evenodd"/>`;
 }

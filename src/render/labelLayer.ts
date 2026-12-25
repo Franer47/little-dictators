@@ -1,66 +1,169 @@
-// Nation names written across their land, tilted along it and sized to fit (src/game/labels.ts
-// works out where). Names too small to read at the current zoom are left out.
-
 import type { LabelSpot } from "../game/labels.ts";
+import type { Nation } from "../game/nation.ts";
+import { flagDesign } from "../ui/heraldry.ts";
+import { mapDisplay } from "./mapDisplay.ts";
 import type { MapOverlay, MapView } from "./mapRenderer.ts";
 
-interface Label {
+interface Realm {
+  nation: Nation;
+  color: string;
+  mine?: boolean;
+}
+interface Caption {
   text: string;
   spot: LabelSpot;
-  /** Font size in map pixels that makes the name fit its land. */
-  size: number;
+  country: Realm;
+  design: ReturnType<typeof flagDesign>;
+  area: number;
+}
+interface Box { x: number; y: number; width: number; height: number }
+
+const paths = new Map<string, Path2D>();
+function path(d: string): Path2D {
+  let p = paths.get(d);
+  if (!p) paths.set(d, p = new Path2D(d));
+  return p;
 }
 
-/** Smallest and biggest name on screen, CSS pixels. */
-const MIN_PX = 8;
-const MAX_PX = 56;
-/** Rough width of one capital letter (with its spacing) compared with the font size. */
-const CHAR_WIDTH = 0.86;
+// The same field, divisions and central charge as the SVG in the nation panel.
+// A gilded crossbar, side finials and a folded hem frame the player's standard.
+function standard(ctx: CanvasRenderingContext2D, flag: Caption["design"], width: number, mine: boolean): void {
+  ctx.save();
+  ctx.scale(width / 22, width / 22);
+  ctx.translate(-11, -6.5);
+  ctx.fillStyle = "#17202cc4";
+  ctx.fillRect(-1.2, -1.2, 24.4, 16.3);
+  ctx.fillStyle = mine ? "#ffda80" : "#f2e0bb";
+  ctx.fillRect(-0.65, -0.65, 23.3, 14.3);
+  ctx.fillStyle = flag.field;
+  ctx.fillRect(0, 0, 22, 13);
+  ctx.fillStyle = flag.contrast;
+  ctx.fill(path(flag.division));
+  ctx.translate(11, 6.5);
+  ctx.fillStyle = flag.ink;
+  ctx.strokeStyle = flag.metal;
+  ctx.lineWidth = 0.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.3, 0, 2*Math.PI);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = flag.metal;
+  ctx.fill(path(flag.charge), "evenodd");
+  ctx.fillStyle = "#211a3540";
+  ctx.fill(path("M-10-6.5L-7 6.5H-10ZM7-6.5H10L8 6.5Z"));
+  ctx.fillStyle = "#ffffff32";
+  ctx.fill(path("M-8-6.5H-5L-4 6.5H-6ZM5-6.5H7L5 6.5H4Z"));
+  if (mine) {
+    const bar = path("M-14-7L-12-8.5L-11-7.6H11L12-8.5L14-7L12-5.5L11-6.5H-11L-12-5.5ZM-3 7L0 10L3 7Z");
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = "#37232a";
+    ctx.stroke(bar);
+    ctx.fillStyle = "#ffda80";
+    ctx.fill(bar);
+  }
+  ctx.restore();
+}
 
 export class LabelLayer implements MapOverlay {
-  private labels: Label[] = [];
-  /** Names are hidden while placing (they'd cover the cursor) or when switched off. */
+  private labels: Caption[] = [];
   visible = true;
+  obstacles: Box[] = [];
+  armies: () => { x: number; y: number }[] = () => [];
+  /** CSS-pixel extents shared with the settlement label pass. */
+  readonly occupied: Box[] = [];
 
-  set(entries: { text: string; spot: LabelSpot | null }[]): void {
+  set(entries: { text: string; spot: LabelSpot | null; country: Realm }[]): void {
     this.labels = [];
-    for (const { text, spot } of entries) {
+    for (const { text, spot, country } of entries) {
       if (!spot || !text) continue;
-      const upper = text.toUpperCase();
-      const size = Math.min(spot.thickness * 0.5, (spot.length * 0.85) / (upper.length * CHAR_WIDTH));
-      if (size > 0) this.labels.push({ text: upper, spot, size });
+      const design = flagDesign(country.nation, country.color);
+      this.labels.push({ text: text.toUpperCase(), spot, design, country, area: spot.length*spot.thickness });
     }
+    this.labels.sort((a,b) => b.area - a.area);
   }
 
   draw(ctx: CanvasRenderingContext2D, v: MapView): void {
-    if (!this.visible || !this.labels.length) return;
     const zoom = v.scale / v.dpr;
+    const ox = v.offsetX / v.dpr, oy = v.offsetY / v.dpr;
+    const screenW = v.screenWidth / v.dpr, screenH = v.screenHeight / v.dpr;
+    const taken = this.occupied;
+    taken.length = 0;
+    taken.push(...this.obstacles);
+    if (mapDisplay.armies) for (const t of this.armies()) for (const k of v.copies) {
+      taken.push({ x: ox + (t.x + 0.5 + k*v.mapWidth)*zoom + 20, y: oy + (t.y + 0.5)*zoom - 12, width: 50, height: 32 });
+    }
+    const flags = mapDisplay.mode === "banners";
+    const reserved = taken.length;
+    // Leave breathing room between standards when viewing whole continents.
+    const spacing = flags ? Math.max(6, 84 - 43 * zoom) : 6;
+    if (!this.visible || (!flags && !mapDisplay.names)) return;
     ctx.save();
+    ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
-    for (const { text, spot, size } of this.labels) {
-      const css = size * zoom;
-      if (css < MIN_PX) continue;
-      const px = Math.min(MAX_PX, css) * v.dpr;
-      const reach = (spot.length * v.scale) / 2;
-      for (const k of v.copies) {
-        const sx = v.offsetX + (spot.x + k * v.mapWidth) * v.scale;
-        const sy = v.offsetY + spot.y * v.scale;
-        if (sx + reach < 0 || sx - reach > v.screenWidth || sy + reach < 0 || sy - reach > v.screenHeight) continue;
-        ctx.setTransform(1, 0, 0, 1, sx, sy);
-        ctx.rotate(spot.angle);
-        ctx.font = `700 ${px.toFixed(1)}px Cinzel, Georgia, "Times New Roman", serif`;
-        ctx.letterSpacing = `${(px * 0.12).toFixed(1)}px`;
-        // Fade the biggest names a little so they don't shout over the map.
-        const alpha = css > 30 ? 0.62 : 0.85;
-        ctx.lineWidth = Math.max(2, px * 0.14);
-        ctx.strokeStyle = `rgba(10, 16, 26, ${alpha * 0.7})`;
-        ctx.strokeText(text, 0, 0);
-        ctx.fillStyle = `rgba(250, 244, 228, ${alpha})`;
-        ctx.fillText(text, 0, 0);
+
+    const drawLabel = ({ text, spot, design, area, country }: Caption): void => {
+      const mine = !!country.mine;
+      const extent = Math.sqrt(area) * zoom;
+      if (!mine && extent < (flags ? 38 : 29)) return;
+      const y = oy + spot.y * zoom;
+      if (y < -70 || y > screenH + 70) return;
+      const size = Math.min(spot.thickness*zoom*0.46, spot.length*zoom / (text.length*0.99));
+      const px = mine ? Math.max(13, Math.min(20, size)) : Math.min(flags ? 17 : 26, size);
+      const flag = flags ? (mine ? Math.max(29, Math.min(44, 24 + zoom*4)) : Math.min(31, 16 + extent/17)) : 0;
+      const showText = mapDisplay.names && (mine || (px >= 10 && (!flags || extent >= 74)));
+      if (!flag && !showText) return;
+      const angle = flags ? 0 : spot.angle * 0.8;
+      const flagHeight = flag * (mine ? 0.96 : 0.78);
+      // A landmass crossing the date line may have a centre outside the base copy.
+      const mx = ((spot.x % v.mapWidth) + v.mapWidth) % v.mapWidth;
+      for (const copy of v.copies) {
+        const x = ox + (mx + copy * v.mapWidth) * zoom;
+        if (x < -140 || x > screenW + 140) continue;
+        if (showText) {
+          ctx.font = `700 ${px}px Cinzel, Georgia, serif`;
+          ctx.letterSpacing = `${px*0.085}px`;
+        }
+        const textWidth = showText ? Math.min(240, ctx.measureText(text).width + 5) : 0;
+        // If the full title would hit an illustration, try the standard alone.
+        for (const withName of showText && flag && !mine ? [true, false] : [showText]) {
+          const w = Math.max(flag*1.3, withName ? textWidth : 0);
+          const h = flagHeight + (withName ? px*1.45 : 0);
+          const width = w*Math.cos(angle) + h*Math.abs(Math.sin(angle));
+          const height = h*Math.cos(angle) + w*Math.abs(Math.sin(angle));
+          const gap = height/2 + 9;
+          const candidates = mine ? [0, gap, gap+24, -gap, -gap-24, gap+48] : [0, Math.min(gap, extent/4), -Math.min(gap, extent/4)];
+          const shift = candidates.find(d => !taken.some((b, index) => {
+            const pad = index < reserved ? 6 : spacing;
+            return Math.abs(b.x - x) < (b.width + width)/2 + pad && Math.abs(b.y - y - d) < (b.height + height)/2 + pad;
+          }));
+          if (shift === undefined && !mine) continue;
+          const cy = y + (shift ?? gap);
+          taken.push({ x, y: cy, width, height });
+          ctx.save();
+          ctx.translate(x, cy);
+          ctx.rotate(angle);
+          if (flag) {
+            ctx.save();
+            ctx.translate(0, (flagHeight-h)/2);
+            standard(ctx, design, flag, mine);
+            ctx.restore();
+          }
+          if (withName) {
+            ctx.lineWidth = Math.max(2.5, px*0.22);
+            ctx.strokeStyle = mine ? "#261c22" : "#fff2cfcc";
+            ctx.fillStyle = mine ? "#ffe7a4" : "#242532";
+            ctx.strokeText(text, 0, flagHeight/2, 235);
+            ctx.fillText(text, 0, flagHeight/2, 235);
+          }
+          ctx.restore();
+          break;
+        }
       }
-    }
+    };
+    for (const label of this.labels) if (label.country.mine) drawLabel(label);
+    for (const label of this.labels) if (!label.country.mine) drawLabel(label);
     ctx.restore();
   }
 }

@@ -5,6 +5,12 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### Map
+- New atlas colours, ocean shading, relief and a fine geographic grid. Switch between
+  banners, political colours and terrain. Your standard has a gold crossbar.
+  Flags carry the same emblems as the country cards and give towns and wonders space.
+- Show or hide country names, towns, wonders, armies and borders independently.
+
 ### National wonders
 - A country's card now shows its wonder and whether it has its matching site.
   Build times reflect Clockwork Nation, including the workshop upgrade.

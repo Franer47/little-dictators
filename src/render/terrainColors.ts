@@ -1,4 +1,4 @@
-// The map's look: turns terrain + elevation into shaded colours, OpenFront-style.
+// Atlas tints, coastal shelves and shaded relief derived from the elevation grid.
 //
 // - Each land terrain has a colour ramp that gets lighter with height
 //   (green plains → tan highlands → white mountains).
@@ -24,36 +24,36 @@ interface Ramp {
 }
 
 const LAND_RAMPS: Partial<Record<Terrain, Ramp>> = {
-  [Terrain.Plains]: { from: 0, to: 700, low: [172, 206, 122], high: [204, 214, 146] },
-  [Terrain.Highlands]: { from: 700, to: 2000, low: [206, 188, 140], high: [234, 216, 172] },
-  [Terrain.Mountains]: { from: 2000, to: 5500, low: [218, 214, 206], high: [252, 252, 250] },
-  [Terrain.Ice]: { from: 0, to: 4000, low: [222, 232, 240], high: [248, 251, 255] },
-  [Terrain.Snow]: { from: 0, to: 1500, low: [214, 222, 222], high: [240, 244, 244] },
+  [Terrain.Plains]: { from: 0, to: 700, low: [141, 165, 124], high: [202, 195, 146] },
+  [Terrain.Highlands]: { from: 700, to: 2000, low: [192, 169, 119], high: [195, 164, 132] },
+  [Terrain.Mountains]: { from: 2000, to: 5500, low: [166, 149, 135], high: [251, 244, 222] },
+  [Terrain.Ice]: { from: 0, to: 4000, low: [190, 207, 207], high: [240, 241, 237] },
+  [Terrain.Snow]: { from: 0, to: 1500, low: [184, 190, 174], high: [229, 228, 209] },
 };
 
-const SEA_SHALLOW: RGB = [84, 146, 192];
-const SEA_DEEP: RGB = [56, 110, 162];
+const SEA_SHALLOW: RGB = [38, 104, 117];
+const SEA_DEEP: RGB = [14, 44, 65];
 /** Depth (metres) at which the sea reaches its darkest colour. */
 const SEA_DEEPEST = 5000;
 /** Colour Shallow-water pixels are blended towards: more right next to land, less further out. */
-const COASTAL_WATER: RGB = [124, 178, 214];
-const COASTAL_WATER_NEXT_TO_LAND = 0.4;
+const COASTAL_WATER: RGB = [151, 201, 181];
+const COASTAL_WATER_NEXT_TO_LAND = 0.58;
 const COASTAL_WATER_FURTHER = 0.18;
 /** Rivers: a bit brighter and bluer than coastal water, so they read clearly on green, tan and white land. */
-const RIVER: RGB = [72, 152, 230];
+const RIVER: RGB = [66, 133, 155];
 
 /** Light outline on land next to water. */
-const SHORE: RGB = [228, 222, 184];
-const SHORE_MIX = 0.5;
+const SHORE: RGB = [243, 225, 170];
+const SHORE_MIX = 0.6;
 
 /** How strong the hillshade is (0 = off). */
-const HILLSHADE_STRENGTH = 0.55;
+const HILLSHADE_STRENGTH = 0.72;
 /**
  * Height difference (metres) between neighbouring pixels that counts as a 45° slope, on a
  * 1500-px-wide world map. Smaller = more dramatic. On a wider map a pixel covers less
  * ground, so neighbours differ less in height; the relief is scaled to look the same.
  */
-const HILLSHADE_RELIEF = 2500;
+const HILLSHADE_RELIEF = 1950;
 const HILLSHADE_TUNED_AT_WIDTH = 1500;
 // Light from the north-west, a bit above the horizon (x right, y down, z up).
 const LIGHT = normalize([-1, -1, 1.2]);
@@ -106,8 +106,9 @@ export function paintTerrain(map: GameMap, out: Uint8ClampedArray): void {
         const dy = (landHeight(x, down) - landHeight(x, up)) / (2 * relief);
         const normal = normalize([-dx, -dy, 1]);
         const lit = (normal[0] * LIGHT[0] + normal[1] * LIGHT[1] + normal[2] * LIGHT[2]) / LIGHT[2];
-        const shade = Math.min(1.25, Math.max(0.6, 1 + HILLSHADE_STRENGTH * (lit - 1)));
-        color = [color[0] * shade, color[1] * shade, color[2] * shade];
+        const shade = Math.min(1.28, Math.max(0.53, 1 + HILLSHADE_STRENGTH * (lit - 1)));
+        // Cooler valleys and warm, sunlit ridges.
+        color = [color[0] * shade, color[1] * shade, color[2] * (0.7 * shade + 0.3)];
 
         if (water(left, y) || water(right, y) || water(x, up) || water(x, down)) {
           color = mix(color, SHORE, SHORE_MIX);
@@ -120,9 +121,12 @@ export function paintTerrain(map: GameMap, out: Uint8ClampedArray): void {
         }
       }
 
-      out[i * 4] = color[0];
-      out[i * 4 + 1] = color[1];
-      out[i * 4 + 2] = color[2];
+      // Fixed, very light paper grain. Never consume simulation randomness.
+      const hash = Math.imul(i ^ (i >>> 11), 0x57ad5b1d);
+      const grain = ((hash ^ (hash >>> 13)) & 7) - 3.5;
+      out[i * 4] = color[0] + grain;
+      out[i * 4 + 1] = color[1] + grain;
+      out[i * 4 + 2] = color[2] + grain;
       out[i * 4 + 3] = 255;
     }
   }
