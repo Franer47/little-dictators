@@ -13,6 +13,8 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   population or wealth.
 - Population density now shows fractional values on the founding card, so a sparse
   country's headcount matches its area and displayed density.
+- Six national abilities can awaken during a war, in debt or after construction.
+  Matching traditions double the bonus. The nation card shows what is active and why.
 
 ### Added
 - Small countries can recruit smaller divisions. The Army panel shows field power

@@ -37,7 +37,9 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
   const facts = data.panel.show
     .map((id) => nation.results[id])
     .filter(Boolean)
-    .map((r) => `<li><span class="np-fact-name">${escapeHtml(r.resultName)}</span> ${escapeHtml(describeOutcome(r).main)}</li>`)
+    .map((r) => r.wheelId === "ability" && extras.stats?.sheet.ability
+      ? `<li class="np-ability">${abilityLine(extras.stats.sheet)}</li>`
+      : `<li><span class="np-fact-name">${escapeHtml(r.resultName)}</span> ${escapeHtml(describeOutcome(r).main)}</li>`)
     .join("");
   const landFact = extras.land
     ? `<li><span class="np-fact-name">${text("panelLand")}</span> ${escapeHtml(landText(extras.land, data))}</li>`
@@ -141,6 +143,14 @@ export function showNationPanel(nation: Nation, data: WheelData, extras: PanelEx
 /** The sheet the panel shows now (it's updated every month while time runs). */
 let shownSheet: StatSheet | null = null;
 
+function abilityLine(sheet: StatSheet): string {
+  const a = sheet.ability;
+  if (!a) return "";
+  const bonus = a.doubledBy ? ` · ×2 from ${a.doubledBy}` : "";
+  return `<strong class="${a.active ? "on" : ""}">${a.active ? "Active" : "Dormant"}${a.doubledBy ? " ×2" : ""}</strong>
+    <span title="${escapeHtml(a.effect + " " + a.condition + bonus)}">${escapeHtml(a.name)} · ${escapeHtml(a.active ? a.effect : a.condition)}</span>`;
+}
+
 /**
  * New numbers for the nation the panel shows (a month passed): only the stats are redrawn, so
  * the panel doesn't jump and a pinned breakdown stays open.
@@ -149,6 +159,8 @@ export function updateNationPanelStats(sheet: StatSheet, data: StatsData): void 
   const body = document.querySelector<HTMLElement>("#nation-panel .np-stats-body");
   if (!body) return;
   shownSheet = sheet;
+  const ability = document.querySelector<HTMLElement>("#nation-panel .np-ability");
+  if (ability) ability.innerHTML = abilityLine(sheet);
   const pinned = body.querySelector<HTMLElement>(".tip-pinned")?.dataset.stat;
   body.innerHTML = statsGroups(sheet, data);
   if (pinned) body.querySelector(`[data-stat="${pinned}"]`)?.classList.add("tip-pinned");

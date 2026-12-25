@@ -9,6 +9,7 @@
 
 import type { GameMap } from "../map/gameMap.ts";
 import type { Nation } from "../game/nation.ts";
+import { nationalAbility } from "../game/ability.ts";
 import type { Territory } from "../game/territory.ts";
 import { divisionSize, startingDivisions } from "../game/army.ts";
 import { mapName } from "../game/labels.ts";
@@ -305,18 +306,18 @@ export class World {
     // worked out again, plus the player's, those at war and those that just changed.
     const mine = this.mineId;
     const fighting = new Set<number>();
-    if (!everyone) for (const w of this.wars) for (const id of [...w.attackers, ...w.defenders]) fighting.add(id);
+    for (const w of this.wars) for (const id of [...w.attackers, ...w.defenders]) fighting.add(id);
     this.nations.forEach((n, i) => {
       const id = i + 1;
       if (!everyone && id % 4 !== this.month % 4 && id !== mine && !fighting.has(id) && !this.dirty.has(id)) return;
-      this.sheets[i] = statSheet(n.nation, this.land[i], stats, this.liveState(id, tributeIn.get(id) ?? 0));
+      this.sheets[i] = statSheet(n.nation, this.land[i], stats, this.liveState(id, tributeIn.get(id) ?? 0, fighting.has(id)));
     });
     // New nations (and old saves): stability starts from the roll, squeezed toward 50.
     this.live.forEach((l, i) => {
       const s = this.sheets[i];
       if (l.alive && l.stability === undefined && s) {
         startStability(this, l, s);
-        this.sheets[i] = statSheet(this.nations[i].nation, this.land[i], stats, this.liveState(i + 1, tributeIn.get(i + 1) ?? 0));
+        this.sheets[i] = statSheet(this.nations[i].nation, this.land[i], stats, this.liveState(i + 1, tributeIn.get(i + 1) ?? 0, fighting.has(i + 1)));
       }
     });
     this.dirty.clear();
@@ -329,7 +330,7 @@ export class World {
   }
 
   /** What a nation's stat sheet needs from its live state. */
-  private liveState(id: number, tributeIn: number): LiveState {
+  private liveState(id: number, tributeIn: number, atWar: boolean): LiveState {
     const l = this.live[id - 1];
     const mods: LiveState["mods"] = [];
     const output: LiveState["output"] = [];
@@ -344,6 +345,7 @@ export class World {
     if (l.treasury < 0) mods.push({ label: "In debt", set: this.sim.growth.debt });
     const paid = l.tributes.reduce((s, t) => s + t.amount, 0);
     return {
+      ability: nationalAbility(this.nations[id - 1].nation, l.buildings, l.treasury < 0, atWar),
       population: l.population,
       army: l.divisions.reduce((s, d) => s + d.troops, 0),
       treasury: l.treasury,
@@ -505,7 +507,9 @@ export class World {
       const id = i + 1;
       const s = this.sheets[i];
       // Money, people and development.
+      const wasInDebt = l.treasury < 0;
       l.treasury += s.stats.net.value / 12;
+      if (wasInDebt !== (l.treasury < 0)) this.touch(id);
       l.population *= (1 + s.stats.growth.value) ** (1 / 12);
       const target = s.factors.development.value;
       const speed = (g.developmentPerYear + g.perSchool * siteBenefit(l.buildings.school ?? 0)) / 12;
@@ -603,6 +607,9 @@ export class World {
     for (const w of this.wars) {
       w.attackers = w.attackers.filter((x) => x !== id);
       w.defenders = w.defenders.filter((x) => x !== id);
+      if (!w.attackers.length || !w.defenders.length) {
+        for (const other of [...w.attackers, ...w.defenders]) this.touch(other);
+      }
     }
     this.wars = this.wars.filter((w) => w.attackers.length && w.defenders.length);
     for (const key of [...this.alliances]) if (Math.floor(key / 65536) === id || key % 65536 === id) this.alliances.delete(key);
@@ -936,6 +943,7 @@ export class World {
     const unpaid = this.pay("declareWar");
     if (unpaid) return { ok: false, reason: unpaid };
     this.declareWar(id, other);
+    this.recompute(false);
     return { ok: true, reason: `War! ${this.name(id)} has declared war on ${this.name(other)}.` };
   }
 
@@ -950,6 +958,7 @@ export class World {
     const unpaid = this.pay("offerPeace");
     if (unpaid) return { ok: false, reason: unpaid };
     const terms = makePeace(this, war);
+    this.recompute(false);
     return { ok: true, reason: terms.text };
   }
 

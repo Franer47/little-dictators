@@ -19,6 +19,7 @@ import { compactNumber } from "./numbers.ts";
 import { createRng } from "./random.ts";
 import { scratch } from "./scratch.ts";
 import type { DivisionRules } from "./army.ts";
+import type { Ability } from "./ability.ts";
 import type { Wheel, WheelData } from "./wheels.ts";
 
 // ---------------------------------------------------------------- the data file
@@ -557,6 +558,7 @@ export interface Factor {
 }
 
 export interface StatSheet {
+  ability?: Ability;
   stats: Record<StatId, Stat>;
   factors: Record<FactorId, Factor>;
   /**
@@ -586,6 +588,7 @@ interface Contribution {
  * and land. Everything is optional: without it the sheet shows the nation as it starts.
  */
 export interface LiveState {
+  ability?: Ability;
   /** People living there now (it grows month by month). Default: rolled density × land. */
   population?: number;
   /** Soldiers actually under arms (its divisions). Default: the peacetime army. */
@@ -659,6 +662,11 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
 
   // Buildings and anything else the running game adds.
   for (const m of live.mods ?? []) add(m.set, m.label, m.scale ?? 1, true);
+  const ability = live.ability;
+  if (ability?.active) {
+    const source = ability.doubledBy ? `${ability.name} ×2 (${ability.doubledBy})` : ability.name;
+    add(ability.set, source, 1, true);
+  }
 
   // The shape of the land costs cohesion.
   const c = data.cohesion;
@@ -878,7 +886,7 @@ export function statSheet(nation: Nation, land: LandFacts, data: StatsData, live
     naval: score("naval"),
     cohesion: score("cohesion"),
   };
-  return { stats, factors, land, ideologies, baseArmy, stabilityParts };
+  return { stats, factors, land, ideologies, baseArmy, stabilityParts, ability };
 }
 
 /**

@@ -85,6 +85,28 @@
   content: ":";
 }
 
+.np-ability {
+  margin-top: 3px;
+  color: var(--gold-bright);
+}
+
+.np-ability strong {
+  display: inline-block;
+  margin-right: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.np-ability strong.on {
+  background: #355633;
+  color: #c2f2ac;
+}
+
 .np-record {
   display: flex;
   flex-direction: column;
