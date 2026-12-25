@@ -4,7 +4,7 @@ import { compactNumber } from "../game/numbers.ts";
 
 /** Detailed map labels. Cull before drawing, with priority for the player's towns. */
 export class SettlementLayer implements MapOverlay {
-  constructor(private world: () => World) {}
+  constructor(private world: () => World, private wonders: { x: number; y: number; width: number; height: number }[] = []) {}
 
   draw(ctx: CanvasRenderingContext2D, view: MapView): void {
     const zoom = view.scale / view.dpr;
@@ -33,6 +33,7 @@ export class SettlementLayer implements MapOverlay {
           const detail = zoom >= 6;
           const label = detail ? town.name + "  ·  " + compactNumber(Math.round(town.residents), w.opts.stats.numberSuffixes) : town.name;
           const width = ctx.measureText(label).width + 14;
+          if (this.wonders.some(p => Math.abs(sy - p.y) < p.height/2 + 30 && Math.abs(sx - p.x) < (width + p.width)/2)) continue;
           if (used.some((p) => Math.abs(sy - p.y) < 36 && Math.abs(sx - p.x) < (width + p.width) / 2 + 3)) continue;
           used.push({ x: sx, y: sy, width });
           const edge = id === mine ? "#ffdb88" : "#ede4ce";

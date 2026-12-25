@@ -29,6 +29,7 @@ import { findBorders, sortAround, type Borders } from "../game/army.ts";
 import { capitalOf, divisionsOf, enemiesOf, fieldStrength } from "../sim/armies.ts";
 import { findFronts, middleOf } from "../sim/fronts.ts";
 import { EffectsLayer, type BattleMark, type RippleKind } from "../render/effectsLayer.ts";
+import { WonderLayer, wonderAnchor } from "../render/wonderLayer.ts";
 import { SettlementLayer } from "../render/settlementLayer.ts";
 import { WorldLayer } from "../render/worldLayer.ts";
 import { World, type TickResult } from "../sim/world.ts";
@@ -142,7 +143,8 @@ export class Placement {
     this.paintLayer = new PaintLayer(map, this.world.paint);
     this.worldLayer = new WorldLayer(opts.requestRender, "buildings");
     this.warLayer = new WorldLayer(opts.requestRender, "wars");
-    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, new SettlementLayer(() => this.world), this.armyLayer, this.effects, this.warLayer);
+    const wonders = new WonderLayer(() => this.world, () => !opts.reducedMotion && !!this.ui.speed, opts.requestRender);
+    opts.renderer.overlays.push(this.paintLayer, this.labelLayer, this.worldLayer, wonders, new SettlementLayer(() => this.world, wonders.occupied), this.armyLayer, this.effects, this.warLayer);
     this.build();
     const mine = (): PlacedNation | undefined => this.nations.find((n) => n.mine);
     initNationBar({
@@ -831,7 +833,7 @@ export class Placement {
     const h = this.territory.holding(id);
     if (!h?.pixels.length) return;
     const { map, camera } = this.opts;
-    const i = h.pixels[Math.floor(h.pixels.length / 2)];
+    const i = wonderAnchor(h.pixels, map.width, map.wraps);
     const x = i % map.width;
     this.cameraMove?.stop();
     this.cameraMove = tweenCamera(camera, { x: x + 0.5, y: (i - x) / map.width + 0.5, zoom: Math.max(camera.zoom, 4) }, 700, this.opts.requestRender);
