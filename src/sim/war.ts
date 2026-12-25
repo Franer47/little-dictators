@@ -11,7 +11,7 @@
 // The numbers are in public/data/eras/<era>-sim.json ("war", "peace").
 
 import { Terrain } from "../map/terrain.ts";
-import { frontPower } from "./armies.ts";
+import { enemiesOf, frontPower } from "./armies.ts";
 import { stabilityEvent } from "./stability.ts";
 import type { War, World } from "./world.ts";
 
@@ -71,14 +71,11 @@ const SIDES: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 /** One month of every war: battles, losses, war score, the fronts moving, and peace where it's due. */
 export function fightWars(w: World): void {
   const rules = w.sim.war;
-  // Troops each nation lost this month (shared out over its battles, for the map).
-  const lost = new Map<number, number>();
   const peace = w.sim.peace;
-  // Every pair of enemies is a front (they may not touch: they can fight across a short stretch of sea, see push).
-  const pairs: [number, number][] = [];
-  for (const war of w.wars) {
-    for (const a of war.attackers) for (const d of war.defenders) if (w.alive(a) && w.alive(d)) pairs.push([a, d]);
-  }
+  // Resolve every front from the same snapshot. A division taking losses on one front
+  // cannot change the apparent strength of its nation's other armies mid-month.
+  const fights: { war: War; a: number; d: number; sa: number; sd: number; ea: number; ed: number }[] = [];
+  const edge = (attack: number, guard: number): number => attack > guard ? (attack - guard) / (attack + guard) : 0;
   for (const war of [...w.wars]) {
     war.attackers = war.attackers.filter((id) => w.alive(id));
     war.defenders = war.defenders.filter((id) => w.alive(id));
@@ -87,43 +84,39 @@ export function fightWars(w: World): void {
       continue;
     }
     war.months++;
-    const side = (ids: number[], defending: boolean): number =>
-      ids.reduce((t, id) => t + w.strength(id) * (defending ? 1 + defence(w, id) : 1), 0);
-    const sa = side(war.attackers, false);
-    const sd = side(war.defenders, true);
-    if (sa + sd > 0) {
-      const share = sa / (sa + sd);
-      war.score = Math.max(-100, Math.min(100, war.score + (share - 0.5) * 2 * rules.scorePerMonth));
-      // Losses: more against a stronger enemy.
-      const lossA = Math.min(rules.maxLosses, rules.losses * Math.sqrt(sd / Math.max(1, sa)));
-      const lossD = Math.min(rules.maxLosses, rules.losses * Math.sqrt(sa / Math.max(1, sd)));
-      for (const id of war.attackers) lost.set(id, (lost.get(id) ?? 0) + bleed(w, id, war.defenders, lossA));
-      for (const id of war.defenders) lost.set(id, (lost.get(id) ?? 0) + bleed(w, id, war.attackers, lossD));
+    let ours = 0;
+    let theirs = 0;
+    for (const a of war.attackers) for (const d of war.defenders) {
+      const pa = frontPower(w, a, d);
+      const pd = frontPower(w, d, a);
+      if (!pa.attack && !pd.attack) continue;
+      // A defensive stand can win the battle and war score, but never advances.
+      // If both sides attack, count the two assaults equally.
+      const guardA = pa.defence * (1 + defence(w, a));
+      const guardD = pd.defence * (1 + defence(w, d));
+      const attempts = pa.attack && pd.attack ? 2 : 1;
+      const sa = (pa.attack + (pd.attack ? guardA : 0)) / attempts;
+      const sd = (pd.attack + (pa.attack ? guardD : 0)) / attempts;
+      ours += sa;
+      theirs += sd;
+      fights.push({ war, a, d, sa, sd, ea: edge(pa.attack, guardD), ed: edge(pd.attack, guardA) });
+    }
+    if (ours + theirs > 0) {
+      const balance = (ours - theirs) / (ours + theirs);
+      war.score = Math.max(-100, Math.min(100, war.score + balance * rules.scorePerMonth));
     }
   }
-  // The fronts move: on each, a side whose attacking armies beat the other's defence pushes in.
-  const warOf = (a: number, d: number): War | undefined => w.wars.find((x) => x.attackers.includes(a) && x.defenders.includes(d));
+
   w.battles = [];
-  for (const [a, d] of pairs) {
-    if (!w.alive(a) || !w.alive(d)) continue;
-    const pa = frontPower(w, a, d);
-    const pd = frontPower(w, d, a);
-    // Each side's edge when it attacks: its attack against the other's defence (with forts and terrain).
-    const edgeOf = (att: number, def: number): number => (att > def && att > 0 ? (att - def) / (att + def) : 0);
-    const ea = edgeOf(pa.attack, pd.defence * (1 + defence(w, d)));
-    const ed = edgeOf(pd.attack, pa.defence * (1 + defence(w, a)));
-    const [winner, loser, edge] = ea >= ed ? [a, d, ea] : [d, a, ed];
-    if (pa.armies || pd.armies) w.battles.push({ a, d, winner: edge >= rules.deadZone ? winner : 0, edge, lostA: 0, lostD: 0 });
-    if (edge < rules.deadZone) continue;
-    const war = warOf(a, d);
-    if (war) push(w, war, winner, loser, edge);
-  }
-  // Each nation's losses, shared out over the battles it fought.
-  const fights = new Map<number, number>();
-  for (const b of w.battles) for (const id of [b.a, b.d]) fights.set(id, (fights.get(id) ?? 0) + 1);
-  for (const b of w.battles) {
-    b.lostA = (lost.get(b.a) ?? 0) / (fights.get(b.a) ?? 1);
-    b.lostD = (lost.get(b.d) ?? 0) / (fights.get(b.d) ?? 1);
+  const loss = (own: number, other: number): number =>
+    Math.min(rules.maxLosses, rules.losses * Math.sqrt(other / Math.max(1, own)));
+  for (const { war, a, d, sa, sd, ea, ed } of fights) {
+    const lostA = bleed(w, a, d, loss(sa, sd));
+    const lostD = bleed(w, d, a, loss(sd, sa));
+    const [winner, loser, advance] = ea >= ed ? [a, d, ea] : [d, a, ed];
+    const moving = advance > 0 && advance >= rules.deadZone;
+    w.battles.push({ a, d, winner: moving ? winner : 0, edge: advance, lostA, lostD });
+    if (moving) push(w, war, winner, loser, advance);
   }
   // Peace: when one side is clearly winning, or the war drags on. When the player's nation is
   // the one winning, the player decides when to stop (Make peace) and keeps conquering till then.
@@ -144,24 +137,28 @@ function defence(w: World, id: number): number {
 }
 
 /**
- * A nation's armies facing `enemies` lose `share` of their troops (× their stance's losses);
- * its home armies lose a third of that; the reserve is safe at the capital.
+ * Losses hit the armies on this front. Home guards share their risk across all fronts.
+ * Losing one percent of ready troops costs a point of morale, which recovers over time.
  */
-function bleed(w: World, id: number, enemies: number[], share: number): number {
+function bleed(w: World, id: number, enemy: number, share: number): number {
   const l = w.live[id - 1];
   const stances = w.sim.army.stances;
   const rate = new Map<number, number>();
+  const homeLoss = share / (3 * Math.max(1, enemiesOf(w, id).length));
   for (const a of l.armies ?? []) {
-    if (enemies.includes(a.front)) rate.set(a.id, share * stances[a.stance].losses);
-    else if (a.front === 0) rate.set(a.id, share / 3);
+    if (a.front === enemy) rate.set(a.id, share * stances[a.stance].losses);
+    else if (a.front === 0) rate.set(a.id, homeLoss);
   }
   let lost = 0;
+  let ready = 0;
   for (const d of l.divisions) {
     if (d.training > 0) continue;
+    ready += d.troops;
     const cut = d.troops * (rate.get(d.army ?? 0) ?? 0);
     d.troops -= cut;
     lost += cut;
   }
+  if (lost > 0) l.fatigue = Math.min(40, (l.fatigue ?? 0) + 100 * lost / ready);
   return lost;
 }
 

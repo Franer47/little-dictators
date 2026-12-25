@@ -10,14 +10,14 @@
 import type { GameMap } from "../map/gameMap.ts";
 import type { Nation } from "../game/nation.ts";
 import type { Territory } from "../game/territory.ts";
-import { baseDivisionCount } from "../game/army.ts";
+import { divisionSize, startingDivisions } from "../game/army.ts";
 import { mapName } from "../game/labels.ts";
 import { compactNumber } from "../game/numbers.ts";
 import { createRng, type Rng } from "../game/random.ts";
 import { accessShare, statSheet, surveyLand, type LandFacts, type LiveState, type StatSheet, type StatsData } from "../game/stats.ts";
 import type { BrushId, BuildingSpec, PushId, SimData } from "./simData.ts";
 import { aiMonthly, aiRecruit, aiThink } from "./ai.ts";
-import { capitalOf, organizeArmies, type ArmyLive, type Stance } from "./armies.ts";
+import { capitalOf, fieldStrength, organizeArmies, type ArmyLive, type Stance } from "./armies.ts";
 import { stabilityEffect, stabilityEvent, stabilityLines, startStability, updateStability, type StabilityLive } from "./stability.ts";
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
 
@@ -49,6 +49,8 @@ export interface NationLive {
   /** Where finished buildings stand, for the map and land transfers. */
   sites: { id: string; at: number }[];
   divisions: DivisionLive[];
+  /** Morale points lost to recent casualties. Older saves start without a penalty. */
+  fatigue?: number;
   /** Its armies (see armies.ts); divisions not in one are in the reserve. */
   armies?: ArmyLive[];
   /** The number the next new army gets ("3rd Army"). */
@@ -358,8 +360,7 @@ export class World {
     const n = this.nations[id - 1];
     const sheet = statSheet(n.nation, this.land[id - 1], this.opts.stats);
     const rules = this.opts.stats.divisions;
-    const divisions: DivisionLive[] = [];
-    for (let k = baseDivisionCount(sheet.baseArmy, rules); k > 0; k--) divisions.push({ troops: rules.size, training: 0 });
+    const divisions = startingDivisions(sheet.baseArmy, rules);
     return {
       alive: this.land[id - 1].pixels > 0,
       population: sheet.stats.population.value,
@@ -438,14 +439,14 @@ export class World {
     return this.wars.find((w) => (w.attackers.includes(a) && w.defenders.includes(b)) || (w.attackers.includes(b) && w.defenders.includes(a)));
   }
 
-  /** Troops ready to fight × army quality ÷ 50. */
+  /** Current recruit size, scaled down for small national budgets. */
+  divisionSize(id: number): number {
+    return divisionSize(this.sheets[id - 1].baseArmy, this.opts.stats.divisions);
+  }
+
+  /** Power available across all fronts, before terrain and orders. */
   strength(id: number): number {
-    const l = this.live[id - 1];
-    const s = this.sheets[id - 1];
-    if (!l?.alive || !s) return 0;
-    let troops = 0;
-    for (const d of l.divisions) if (d.training === 0) troops += d.troops;
-    return (troops * s.stats.armyQuality.value) / 50;
+    return fieldStrength(this, id).power;
   }
 
   // ---------------------------------------------------------------- saving
@@ -522,7 +523,9 @@ export class World {
       l.building = l.building.filter((x) => x.monthsLeft > 0);
       // Divisions train; tiny ones are broken up.
       for (const d of l.divisions) if (d.training > 0) d.training--;
-      l.divisions = l.divisions.filter((d) => d.troops >= this.sim.army.disband || d.training > 0);
+      const threshold = this.sim.army.disband * this.divisionSize(id) / this.opts.stats.divisions.size;
+      l.divisions = l.divisions.filter((d) => d.troops >= threshold || d.training > 0);
+      if (l.fatigue) l.fatigue = Math.max(0, l.fatigue * 0.9 - 0.1);
       // Tribute years run out.
       if (result.newYear) {
         for (const t of l.tributes) t.yearsLeft--;
@@ -722,16 +725,16 @@ export class World {
     const l = this.live[id - 1];
     const s = this.sheets[id - 1];
     if (!l?.alive || !s) return;
-    const rules = this.opts.stats.divisions;
     if (l.recruitQueue) {
-      const cost = rules.size * s.factors.soldierCost.value;
+      const size = this.divisionSize(id);
+      const cost = size * s.factors.soldierCost.value;
       let army = s.stats.army.value;
       let net = s.stats.net.value;
       for (let n = 0; n < this.sim.army.queuePerMonth && l.recruitQueue > 0; n++) {
         if (this.recruitBlock(id, army, net) !== "") break;
-        l.divisions.push({ troops: rules.size, training: this.sim.army.trainingMonths });
+        l.divisions.push({ troops: size, training: this.sim.army.trainingMonths });
         l.recruitQueue--;
-        army += rules.size;
+        army += size;
         net -= cost;
         this.dirty.add(id);
       }
@@ -754,9 +757,10 @@ export class World {
   recruitBlock(id: number, army?: number, net?: number): "" | "unstable" | "men" | "money" {
     const s = this.sheets[id - 1];
     const rules = this.opts.stats.divisions;
-    const cost = rules.size * s.factors.soldierCost.value;
+    const size = this.divisionSize(id);
+    const cost = size * s.factors.soldierCost.value;
     if (s.stats.stability.value < rules.minStability) return "unstable";
-    if ((army ?? s.stats.army.value) + rules.size > s.stats.manpower.value) return "men";
+    if ((army ?? s.stats.army.value) + size > s.stats.manpower.value) return "men";
     if ((net ?? s.stats.net.value) - cost < 0) return "money";
     return "";
   }

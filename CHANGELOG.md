@@ -13,6 +13,9 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
   population or wealth.
 
 ### Added
+- Small countries can recruit smaller divisions. The Army panel shows field power
+  and morale. Training, public support and a strong defensive position can now
+  hold off a much larger force. War score and casualties reflect the troops on each front.
 - **A detailed test map:** "Earth (detailed, slow)" on the start screen, 6000 pixels wide (9×
   the pixels of the main map), so small countries get real shapes instead of a handful of
   squares. Built with the same rules from finer data: elevation every 2 arc-minutes and the

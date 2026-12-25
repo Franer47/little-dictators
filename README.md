@@ -355,7 +355,7 @@ breakaways.
 
 ## Armies and fronts
 
-Armies work like Victoria 3's fronts. Every nation's soldiers are **divisions** of 400 troops,
+Soldiers serve in **divisions** of up to 400 troops,
 grouped into a few **armies** (about 12 divisions each, at most 6 armies). Each army is **one
 token** on the map: the nation's flag, how many divisions it has, a strength bar (green when
 full, red when worn down) and its stance on the cloth (▲ attack, ▬ hold, a shield for defend).
@@ -382,7 +382,8 @@ an army is sent somewhere else it marches there instead of jumping.
 Click an army (or **Army** on the left) to open the **Army section**: troops, divisions,
 manpower, yearly cost and quality, every army with its front and stance, and the reserve. For
 **your own** nation you can also **order divisions**: **+1**, **+5**, **+25** or **+100** new
-divisions of 400 troops (✦1 each). They go into a **queue**, and your nation raises up to 4 a
+divisions (✦1 each). Small nations recruit in smaller units, as shown above the buttons.
+Orders go into a **queue**, and your nation raises up to 4 a
 month on its own, whenever it can. The Army section shows how many are waiting and why
 (**Clear** cancels them and gives the influence back).
 
@@ -394,6 +395,16 @@ divisions on their own once a year, and lose troops in wars. Other nations' armi
 look at but not command. The numbers are in `"divisions"` in
 `public/data/eras/1500-stats.json` and `"army"` in `1500-sim.json` (army size, how many
 armies, what each stance does, militia, home guard).
+
+**Field power** combines ready soldiers, quality and morale. At equal quality and morale,
+10,000 soldiers have about 2.64 times the power of 1,000. Each army receives its share
+of national power by ready headcount, so splitting it gives no free advantage.
+Morale starts at the average of stability and popularity. Debt costs 15 points.
+Losing 1% of ready troops costs another point, up to 40. This penalty fades each month.
+The Army panel shows both morale and field power. A well-trained, motivated force that
+digs in can hold off an invasion by a much larger neighbour.
+
+Run `npx tsx --test scripts/fronts.test.ts` for the two-country combat scenarios.
 
 ![Divisions along the borders and the Army section](docs/army.jpg)
 
@@ -473,8 +484,8 @@ The menu on the left:
   armies at home stand there, forts go there first), **Develop** (new buildings go there first, and
   your nation builds more farms, markets, workshops and schools), **Erase** (gives back half).
 
-**Wars are fought pixel by pixel.** Every month the war score moves toward the stronger side
-(troops × army quality, defenders helped by their defence), and the armies on the fronts lose
+**Wars are fought pixel by pixel.** Every month the war score reflects actual attacks
+and resistance on each front, including terrain and stance. The armies involved lose
 troops (fewer when they hold or dig in; the reserve is safe). Along every **front** (two
 enemies whose land touches, or with at most 6 pixels of sea between them) the armies there
 fight: if one side's **attacking** armies beat the other's defence (its armies there, a little

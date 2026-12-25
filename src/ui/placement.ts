@@ -26,7 +26,7 @@ import { closeNationPanel, landText, showNationPanel, updateNationPanelStats } f
 import { initNationBar, setNationBarHidden, showNationBar } from "./nationBar.ts";
 import { showArmyPanel } from "./armyPanel.ts";
 import { findBorders, sortAround, type Borders } from "../game/army.ts";
-import { capitalOf, divisionsOf, enemiesOf } from "../sim/armies.ts";
+import { capitalOf, divisionsOf, enemiesOf, fieldStrength } from "../sim/armies.ts";
 import { findFronts, middleOf } from "../sim/fronts.ts";
 import { EffectsLayer, type BattleMark, type RippleKind } from "../render/effectsLayer.ts";
 import { WorldLayer } from "../render/worldLayer.ts";
@@ -632,7 +632,6 @@ export class Placement {
     const w = this.world;
     const { map } = this.opts;
     const width = map.width;
-    const size = this.opts.stats.divisions.size;
     const mine = w.mineId;
     const show = new Set<number>();
     if (this.showAllArmies) w.live.forEach((l, i) => l.alive && show.add(i + 1));
@@ -648,6 +647,7 @@ export class Placement {
     for (const id of show) {
       const l = w.live[id - 1];
       if (!l?.alive) continue;
+      const size = w.divisionSize(id);
       // Armies grouped by where they stand: each front, or home (the border).
       const groups = new Map<number, typeof l.armies>();
       for (const a of l.armies ?? []) {
@@ -907,7 +907,7 @@ export class Placement {
     }
     const w = this.world;
     const l = w.live[id - 1];
-    const size = this.opts.stats.divisions.size;
+    const size = w.divisionSize(id);
     const answer = (d: { ok: boolean; reason: string }): void => {
       this.army.message = { ok: d.ok, text: d.reason };
       this.afterPush();
@@ -925,7 +925,8 @@ export class Placement {
       mine: !!placed.mine,
       influenceCost: this.opts.sim.influence.costs.recruit,
       sheet,
-      rules: this.opts.stats.divisions,
+      size,
+      force: fieldStrength(w, id),
       armies,
       reserve: { divisions: reserve.length, training: reserve.filter((d) => d.training > 0).length, troops: reserve.reduce((t, d) => t + d.troops, 0) },
       enemies: enemiesOf(w, id).map((e) => ({ id: e, name: w.name(e) })),

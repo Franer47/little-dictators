@@ -209,7 +209,7 @@ function recruit(w: World, id: number): void {
   if (s.stats.stability.value < rules.minStability) return;
   // It orders what's missing; the queue raises them a few a month while it can pay (see World.workQueues).
   const queued = l.recruitQueue ?? 0;
-  const missing = Math.floor((target - troops) / rules.size) - queued;
+  const missing = Math.floor((target - troops) / w.divisionSize(id)) - queued;
   if (missing > 0) l.recruitQueue = queued + Math.min(missing, ai.maxOrder);
 }
 
