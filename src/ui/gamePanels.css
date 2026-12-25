@@ -436,6 +436,8 @@
 
 /* World news, bottom left above the title. */
 #event-feed {
+  max-height: max(68px, calc(100dvh - 518px));
+  overflow-y: auto;
   position: fixed;
   left: 12px;
   bottom: 64px;
@@ -452,6 +454,23 @@
 
 #event-feed[hidden] {
   display: none;
+}
+
+body:has(#game-panel:not([hidden]), #army-panel:not([hidden])) #event-feed {
+  visibility: hidden;
+}
+
+#event-feed, #game-panel, #army-panel, .np-stats, .np-record-body, .nl-rows, .nb-items {
+  scrollbar-color: #8e794e transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 650px) {
+  #side-menu button { padding: 3px 2px; }
+  #side-menu .ic { width: 22px; height: 22px; }
+  #side-menu { max-height: calc(100dvh - 128px); overflow: auto; }
+  #event-feed { left: 88px; }
 }
 
 .ef-head {
@@ -625,6 +644,10 @@
 
 .gd-box {
   display: grid;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  scrollbar-color: #8e794e transparent;
+  scrollbar-width: thin;
   gap: 10px;
   width: min(420px, calc(100vw - 32px));
   padding: 20px 22px;
@@ -771,7 +794,8 @@
 }
 
 .gd-box.howto {
-  width: min(520px, calc(100vw - 32px));
+  width: min(610px, calc(100vw - 32px));
+  font-size: 14px;
   text-align: left;
 }
 

@@ -5,10 +5,14 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+### Campaign preview
+- Open Stats without losing the Fill button on smaller laptop screens.
+  After filling the map, use Save game to update Continue. Clearing the map
+  now asks for confirmation.
+- Campaign tests check trade, settlement ownership and buildings across a
+  save and reload. Run `npm test` to include a full 392-year simulation.
 - Set taxes and work priorities in Council. Watch grain, iron and tools move across
   peaceful borders. A missing shipment can leave smiths idle or families short of food.
-
-### Campaign preview
 - Towns form around local jobs. Zoom in for their names and resident counts. Check
   Population for the largest settlement and GDP for the production bonus. Capturing
   a town brings its residents with it, and older saves can grow towns too.

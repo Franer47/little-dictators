@@ -1,7 +1,17 @@
 # Little Dictators
 
-A browser game where you spin wheels to create nations on a pixel map of the world,
-then watch (and nudge) them grow, ally and fight. See [DESIGN.md](DESIGN.md) for the plan.
+A browser strategy game set in 1444–1836. Roll a nation, choose its homeland
+and guide its economy, diplomacy and armies as settlements grow around new jobs.
+See [DESIGN.md](DESIGN.md) for the long-term plan.
+
+## Play the campaign preview
+
+Start the local version below. Choose Earth or New continents and press **Start**.
+Use **Spin the rest** for a quick start. You can still reroll three categories.
+Choose land, press **Fill the world** and press **Space** to let time pass.
+Check **Council** for scarce goods, **Build** for projects and the nation card
+for the condition that activates your ability. Zoom in to see towns. **Save game**
+updates the same browser slot as the annual autosave.
 
 ## Play online
 
@@ -18,6 +28,8 @@ You need [Node.js](https://nodejs.org) (LTS).
 ```bash
 npm install      # once, downloads the tools
 npm run dev      # starts the game at http://localhost:5173
+npm test         # includes a 392-year campaign on a small test map
+npm run build    # type-check and produce a static build in dist/
 ```
 
 Pick a map in the campaign atlas and press **Start**, or double-click the map.
@@ -144,7 +156,7 @@ server only):
 
 ## Placing nations (the whole world)
 
-![The world filled with 925 nations](docs/world-filled.jpg)
+![Earlier prototype with 925 nations](docs/world-filled.jpg)
 
 After **Continue to map** you choose where your nation goes, **anywhere on Earth** (except
 Antarctica). Then either keep making nations yourself (**Next nation**), or press **Fill the

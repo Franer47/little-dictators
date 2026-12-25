@@ -1091,6 +1091,7 @@ export class Placement {
       <ol class="nl-rows"></ol>
       <footer>
         <button type="button" class="nl-fill" title="Create up to ${this.opts.data.fill.maxNations} nations until ${this.opts.data.fill.percent}% of ${escapeHtml(this.regionName)}'s land is taken; then the nations spread into what's left">Fill ${escapeHtml(this.regionName)}</button>
+        <button type="button" class="nl-save" title="Update the Continue slot in this browser" hidden>Save game</button>
         <button type="button" class="nl-clear" title="Remove every nation from the map">Clear</button>
       </footer>`;
     document.body.append(this.bar, this.list);
@@ -1100,7 +1101,13 @@ export class Placement {
       else if (action === "next") void this.next();
     });
     this.list.querySelector(".nl-fill")!.addEventListener("click", () => void this.fill());
-    this.list.querySelector(".nl-clear")!.addEventListener("click", () => this.clear());
+    this.list.querySelector(".nl-save")!.addEventListener("click", async () => {
+      const saved = await this.save();
+      this.ui.toast(saved ? "Saved in this browser. Choose Continue to return." : "Could not save. Check browser storage.", saved);
+    });
+    this.list.querySelector(".nl-clear")!.addEventListener("click", () => {
+      if (!this.nations.length || window.confirm("Clear every nation from this map? Unsaved progress will be lost.")) this.clear();
+    });
     this.list.querySelector(".nl-toggle")!.addEventListener("click", () => {
       this.listOpen = !this.listOpen;
       savePref("nationListOpen", this.listOpen);
@@ -1108,7 +1115,10 @@ export class Placement {
     });
     this.list.querySelector(".nl-rows")!.addEventListener("click", (e) => {
       const row = (e.target as HTMLElement).closest<HTMLElement>("[data-id]");
-      if (row) this.showNation(Number(row.dataset.id));
+      if (row) {
+        this.listOpen = false;
+        this.showNation(Number(row.dataset.id));
+      }
     });
   }
 
@@ -1171,7 +1181,11 @@ export class Placement {
         </li>`;
       })
       .join("");
-    (this.list.querySelector(".nl-fill") as HTMLButtonElement).disabled = owned >= 1 || this.state === "wheel" || this.state === "filling";
+    const fill = this.list.querySelector<HTMLButtonElement>(".nl-fill")!;
+    const save = this.list.querySelector<HTMLButtonElement>(".nl-save")!;
+    fill.hidden = owned >= 1 && !!mine && this.state === "idle";
+    fill.disabled = owned >= 1 || this.state === "wheel" || this.state === "filling";
+    save.hidden = !fill.hidden;
     (this.list.querySelector(".nl-clear") as HTMLButtonElement).disabled = this.state === "filling";
     this.list.querySelector(".nl-rows li.selected")?.scrollIntoView({ block: "nearest" });
   }

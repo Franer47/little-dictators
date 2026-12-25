@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "tsx --test tests/*.test.ts scripts/*.test.ts scripts/test-construction.ts",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "build:map": "tsx scripts/build-earth-map.ts"

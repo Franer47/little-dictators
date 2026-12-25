@@ -616,14 +616,15 @@ export class GameUi {
     const c = w.sim.influence.costs;
     this.dialog.innerHTML = `<div class="gd-box howto"><h2>How to play</h2>
       <ol>
-        <li><b>Start the clock</b> with ▶ in the top strip (or <b>Space</b>); keys <b>1 2 3</b> set the speed. A month lasts ${w.sim.clock.msPerMonth / 1000} seconds at normal speed. The campaign runs from ${w.sim.clock.startYear} to ${w.sim.clock.endYear}, with the option to keep playing.</li>
-        <li><b>Your nation runs itself</b>, like every other nation: it builds, recruits, makes friends and enemies. You <b>guide</b> it with <b>influence ✦</b>, which you earn every month.</li>
-        <li><b>Build</b>, <b>Army</b> and <b>Wars</b> on the left let you push it: a building (✦${c.build}), divisions (✦${c.recruit} each; your armies go to the fronts by themselves, or command them in Army), better or worse relations, an alliance, war (✦${c.declareWar}) or peace. It can say no, and tells you why.</li>
-        <li><b>Right-click</b> any nation for diplomacy. <b>Brushes</b> paint land you want (War goal), land to guard (Defend) and land to grow (Develop).</li>
-        <li>In a war the stronger side <b>pushes the border pixel by pixel</b> (mountains and rivers slow it). When you're winning, you choose when to make peace; you keep what you took. Watch <b>World news</b> in the corner, and point at any number to see where it comes from.</li>
-        <li><b>Watch your neighbours.</b> Nations mass troops on a border before they attack (a dashed ring on the map). Grab too much land and they form <b>coalitions</b> against you. Unstable nations can lose a region to a <b>revolt</b>.</li>
+        <li><b>Fill the world</b> in the top right to add neighbours. Use <b>Next nation</b> first if you want to place a rival yourself.</li>
+        <li><b>Space</b> starts or pauses the clock. Keys <b>1 2 3</b> set the speed. The campaign runs from ${w.sim.clock.startYear} to ${w.sim.clock.endYear}. You can keep playing after that.</li>
+        <li><b>Council</b> sets taxes and work priorities. Check grain before moving workers to forges. Trade with friendly neighbours can cover a shortage.</li>
+        <li><b>Build</b> spends ✦${c.build} to prioritise a project. Your country also builds on its own. People settle near jobs. Zoom in to see towns and hover over GDP to check their contribution.</li>
+        <li><b>Check your national ability</b> on the bottom right. A workshop, a school or a war can awaken it. Hover over any stat to see what changed.</li>
+        <li><b>Right-click</b> a neighbour for diplomacy. In <b>Army</b>, recruit divisions for ✦${c.recruit} each. Training, morale and terrain help small forces hold a border. Use <b>Brushes</b> to plan attacks and defence.</li>
+        <li><b>Wars</b> lets you declare war for ✦${c.declareWar} or negotiate peace. Keep the towns and buildings on land you win. Rapid expansion can unite your neighbours against you.</li>
       </ol>
-      <p class="gd-small">The game saves itself every year; the start screen shows Continue.</p>
+      <p class="gd-small">Influence ✦ grows each month. The game saves yearly in this browser. Choose Continue on the start screen to return.</p>
       <div class="gd-actions"><button type="button" class="gp-btn primary" data-dlg="close">Got it</button></div></div>`;
     this.dialog.hidden = false;
   }
