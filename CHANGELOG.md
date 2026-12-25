@@ -14,6 +14,9 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 ### Campaign preview
 - See your national wonder near the centre of your country. Zoom closer to
   see other countries’ wonders. The Mega Factory links to mines and workshops.
+- Six national wonders change production, learning, defence, trade and construction.
+  See costs and active bonuses in Council → Economy. Build or capture a matching
+  site to strengthen your wonder. Losing the last site removes the boost.
 - Open Stats without losing the Fill button on smaller laptop screens.
   After filling the map, use Save game to update Continue. Clearing the map
   now asks for confirmation.

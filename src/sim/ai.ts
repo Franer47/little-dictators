@@ -144,6 +144,7 @@ function want(w: World, id: number, b: BuildingSpec): number {
   const foodUse = st.population.value / Math.max(1, st.food.value);
   const atWar = w.warsOf(id).length > 0;
   let score = 1;
+  if (!count && w.markets[id - 1]?.wonder?.site === b.id) score += 4;
   switch (b.id) {
     case "farm":
       score += foodUse > 0.8 ? 4 : foodUse > 0.5 ? 1.5 : 0;

@@ -74,11 +74,12 @@ export function learningRates(l: NationLive, m: Market, atWar: boolean): Record<
     const { made, need } = m.goods[item];
     return need > 0 ? Math.min(1.5, made / need) : 0;
   };
+  const speed = m.wonder?.id === "library" ? 1 + m.wonder.value / 100 : 1;
   return {
-    husbandry: base + sites(count("farm")) + 0.58 * production("grain"),
-    industry: base + sites(count("workshop")) + 0.66 * production("tools"),
-    commerce: base + sites(count("port") + count("market")) + sites(m.partners.size),
-    military: base + sites(count("fort") + count("barracks")) + (atWar ? 0.85 : 0),
+    husbandry: speed * (base + sites(count("farm")) + 0.58 * production("grain")),
+    industry: speed * (base + sites(count("workshop")) + 0.66 * production("tools")),
+    commerce: speed * (base + sites(count("port") + count("market")) + sites(m.partners.size)),
+    military: speed * (base + sites(count("fort") + count("barracks")) + (atWar ? 0.85 : 0)),
   };
 }
 

@@ -13,6 +13,7 @@ import { parseSimData } from "../src/sim/simData.ts";
 import { settle, urbanPopulation } from "../src/sim/settlements.ts";
 import { siteBenefit, World } from "../src/sim/world.ts";
 import { goods, setPolicy } from "../src/sim/markets.ts";
+import { wonderIncome, type WonderId } from "../src/sim/wonders.ts";
 import { branches, fields, learningRates } from "../src/sim/discoveries.ts";
 import { discoveriesHtml } from "../src/ui/discoveries.ts";
 import { ballot, considerReforms, updateEstates, vote } from "../src/sim/reforms.ts";
@@ -46,6 +47,100 @@ function scenario() {
   for (const country of w.live) country.thinkMonth = 0;
   return w;
 }
+
+function rollWonder(w: World, i: number, sliceId: WonderId) {
+  w.nations[i].nation.results.wonder = { sliceId } as Nation["results"][string];
+  w.recompute();
+}
+
+test("Mega Factory trades with Clockwork Nation and gains or loses its boost with a captured mine", () => {
+  const w = scenario();
+  const before = w.markets[0].goods;
+  assert.ok(w.markets.every(m => m.wonder === undefined));
+  assert.equal(wonderIncome(w.markets[0]), 0);
+  rollWonder(w, 0, "factory");
+  rollWonder(w, 1, "clock");
+  const { iron, tools, grain } = w.markets[0].goods;
+  assert.equal(grain.need, before.grain.need * 1.2);
+  assert.equal(iron.need, before.iron.need * 1.5);
+  assert.equal(tools.made, iron.made * 2);
+  assert.equal(w.markets[1].goods.tools.need, before.tools.need * 1.5);
+  assert.ok(tools.outbound > 0);
+  assert.equal(tools.outbound, w.markets[1].goods.tools.inbound);
+  const income = wonderIncome(w.markets[0]);
+  assert.ok(income > Math.round(12 * iron.made / iron.need));
+  w.live[1].buildings.mine = 1;
+  w.live[1].sites.push({ id: "mine", at: 3 });
+  w.transferLand([3], 1);
+  w.recompute();
+  const m = w.markets[0];
+  assert.equal(m.wonder?.boosted, true);
+  assert.equal(m.goods.tools.made, m.goods.iron.made * 3);
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.deepEqual(restored.markets[0], m);
+  w.transferLand([3], 2);
+  w.recompute();
+  assert.equal(w.markets[0].wonder?.boosted, false);
+});
+
+test("Clockwork speeds new projects for all nations and never rewrites ongoing projects", () => {
+  const w = scenario();
+  const workshop = w.buildingSpec("workshop")!;
+  assert.equal(w.buildMonths(1, workshop), 12);
+  for (const i of [0, 1]) {
+    rollWonder(w, i, "clock");
+    w.startBuilding(i + 1, workshop);
+    w.live[i].buildings.workshop = 1;
+    assert.equal(w.buildMonths(i + 1, workshop), 6);
+    assert.equal(w.live[i].building[0].monthsLeft, 8);
+  }
+});
+
+test("the Library accelerates every branch and the Volcano feeds more people at a stability cost", () => {
+  const w = scenario();
+  const [west, east] = w.sheets;
+  const grain = w.markets[1].goods.grain.made;
+  rollWonder(w, 0, "library");
+  rollWonder(w, 1, "volcano");
+  assert.ok(w.sheets[0].factors.adminCost.value > west.factors.adminCost.value);
+  assert.equal(w.markets[1].goods.grain.made, grain * 1.6);
+  assert.ok(w.sheets[1].stats.food.value > east.stats.food.value);
+  assert.equal(w.sheets[1].stabilityParts.lasting, east.stabilityParts.lasting - 10);
+  for (const sites of [0, 1]) {
+    w.live[0].buildings.school = sites;
+    w.live[1].buildings.farm = sites;
+    w.recompute();
+    const m = w.markets[0];
+    const control = learningRates(w.live[0], { ...m, wonder: undefined }, false);
+    const rates = learningRates(w.live[0], m, false);
+    for (const field of fields) assert.equal(rates[field], control[field] * (sites ? 2 : 1.6));
+    assert.equal(w.markets[1].wonder?.value, sites ? 100 : 60);
+  }
+});
+
+test("the Wall and Harbour raise costs, while Sky Harbour revenue needs actual trade", () => {
+  const w = scenario();
+  const [west, east] = w.sheets;
+  rollWonder(w, 0, "wall");
+  rollWonder(w, 1, "sky");
+  assert.equal(w.sheets[0].stats.defence.value, west.stats.defence.value + 25);
+  assert.equal(w.sheets[1].stats.trade.value, east.stats.trade.value + 25);
+  assert.ok(w.sheets[0].factors.soldierCost.value > west.factors.soldierCost.value);
+  assert.ok(w.sheets[1].factors.adminCost.value > east.factors.adminCost.value);
+  assert.equal(wonderIncome(w.markets[1]), 0);
+  setPolicy(w, "priority", "tools");
+  assert.equal(wonderIncome(w.markets[1]), 5);
+  w.live[0].buildings.fort = 1;
+  w.live[1].buildings.market = 1;
+  w.recompute();
+  assert.ok(w.sheets[0].stats.defence.value >= west.stats.defence.value + 40);
+  assert.ok(w.sheets[1].stats.trade.value >= east.stats.trade.value + 40);
+  assert.equal(wonderIncome(w.markets[1]), 8);
+  w.declareWar(1, 2);
+  w.recompute();
+  assert.equal(wonderIncome(w.markets[1]), 0);
+});
 
 test("discoveries advance through activity, respect era limits and survive a save", () => {
   const w = scenario();

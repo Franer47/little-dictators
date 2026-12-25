@@ -24,6 +24,7 @@ import { capitalOf, fieldStrength, organizeArmies, type ArmyLive, type Stance } 
 import { stabilityEffect, stabilityEvent, stabilityLines, startStability, updateStability, type StabilityLive } from "./stability.ts";
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
 import { applyMarket, clearMarkets, type Market, type Policy } from "./markets.ts";
+import { nationalWonder } from "./wonders.ts";
 import { advanceDiscoveries, applyDiscoveries, type Knowledge } from "./discoveries.ts";
 import { applyReforms, updateEstates, type Politics } from "./reforms.ts";
 
@@ -832,11 +833,17 @@ export class World {
       : `${waiting} ordered: up to ${this.sim.army.queuePerMonth} are raised each month.`;
   }
 
+  /** Fix duration when work starts, including queued orders and AI projects. */
+  buildMonths(id: number, b: BuildingSpec): number {
+    const a = nationalWonder(this, id - 1);
+    return a?.id === "clock" ? b.months - Math.floor(b.months / a.value) : b.months;
+  }
+
   /** Starts building a new site of `b` (pays for it now). Assumes whyCantBuild said yes. */
   startBuilding(id: number, b: BuildingSpec): void {
     const l = this.live[id - 1];
     l.treasury -= this.buildCost(id, b);
-    l.building.push({ id: b.id, monthsLeft: b.months, at: this.siteFor(id, b) });
+    l.building.push({ id: b.id, monthsLeft: this.buildMonths(id, b), at: this.siteFor(id, b) });
     this.dirty.add(id);
   }
 
@@ -883,7 +890,7 @@ export class World {
     const cost = this.buildCost(id, b);
     this.startBuilding(id, b);
     this.recompute();
-    return { ok: true, reason: `${b.name} costs ${money(cost)} and will be ready in ${b.months} months.` };
+    return { ok: true, reason: `${b.name} costs ${money(cost)} and will be ready in ${this.buildMonths(id, b)} months.` };
   }
 
   /**

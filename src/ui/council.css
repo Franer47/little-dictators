@@ -1,3 +1,15 @@
+.council-wonder {
+  padding: 8px 10px;
+  background: rgba(212, 176, 98, 0.08);
+  border-left: 2px solid var(--gold);
+  display: grid;
+  gap: 4px;
+  line-height: 1.35;
+}
+
+.council-wonder strong { color: var(--gold-bright); }
+.council-wonder .boosted { color: #a6da91; }
+
 .council-options {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

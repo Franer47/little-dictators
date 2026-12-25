@@ -4,6 +4,7 @@
 import type { LiveState, ModSet } from "../game/stats.ts";
 import { Terrain } from "../map/terrain.ts";
 import type { World } from "./world.ts";
+import { nationalWonder, wonderIncome, wonderMods, type Wonder } from "./wonders.ts";
 
 export function mineYield(sites: number): number {
   return 1 + 0.24 * Math.log1p(sites);
@@ -45,12 +46,14 @@ function batch(made: number, need: number) {
 }
 
 export interface Market {
+  wonder?: Wonder;
   goods: Record<Good, ReturnType<typeof batch>>;
   jobs: { farmers: number; miners: number; smiths: number; idle: number };
   partners: Map<number, number>;
 }
 
 function produce(w: World, i: number): Market {
+  const wonder = nationalWonder(w, i);
   const l = w.live[i];
   const land = w.land[i];
   const results = w.nations[i].nation.results;
@@ -69,11 +72,14 @@ function produce(w: World, i: number): Market {
   const ore = 0.8 + 0.55 * hills + (has("iron") ? 0.65 : 0) + (has("copper") ? 0.2 : 0)
     + (economy === "mines" ? 0.55 : 0);
   const output = 1 + (economy === "guilds" ? 0.2 : 0) + 0.24 * Math.log1p(l.buildings.workshop ?? 0);
+  const factory = wonder?.id === "factory";
+  const grainYield = wonder?.id === "volcano" ? 1 + wonder.value / 100 : 1;
   return {
+    wonder,
     goods: {
-      grain: batch(farmers * fertility / 215, people / 1000),
-      iron: batch(miners * ore * mineYield(l.buildings.mine ?? 0) / 290, smiths * output / 530),
-      tools: batch(0, people / 8200),
+      grain: batch(farmers * fertility / 215 * grainYield, people / 1000 * (factory ? 1.2 : 1)),
+      iron: batch(miners * ore * mineYield(l.buildings.mine ?? 0) / 290, smiths * output / 530 * (factory ? 1.5 : 1)),
+      tools: batch(0, people / 8200 * (wonder?.id === "clock" ? 1.5 : 1)),
     },
     jobs: { farmers, miners, smiths, idle: 0 },
     partners: new Map(),
@@ -123,8 +129,8 @@ export function clearMarkets(w: World): Market[] {
   exchange(markets, routes, "iron");
   for (const m of markets) {
     const { iron, tools } = m.goods;
-    // One batch of iron becomes one batch of tools. Excess ore is left unused.
-    tools.made = Math.max(0, Math.min(iron.need, iron.made + iron.inbound - iron.outbound));
+    const yieldPerBatch = m.wonder?.id === "factory" ? m.wonder.value : 1;
+    tools.made = Math.max(0, Math.min(iron.need, iron.made + iron.inbound - iron.outbound)) * yieldPerBatch;
     m.jobs.idle = Math.round(m.jobs.smiths * (1 - Math.min(1, supplied(iron))));
     m.jobs.smiths -= m.jobs.idle;
   }
@@ -146,6 +152,13 @@ export function marketEffects(m: Market) {
 
 export function applyMarket(m: Market, policy: Policy | undefined, mods: NonNullable<LiveState["mods"]>, output: NonNullable<LiveState["output"]>): void {
   const effects = marketEffects(m);
+  if (m.wonder) {
+    const label = m.wonder.name;
+    const set = wonderMods(m.wonder);
+    if (set) mods.push({ label, set });
+    const share = wonderIncome(m) / 100;
+    if (share) output.push({ label, share });
+  }
   if (effects.food) mods.push({ label: "Grain shortage", set: { food: { kind: "pct", amount: effects.food / 100 } } });
   if (effects.productivity) output.push({ label: "Tools in use", share: effects.productivity / 100 });
   if (effects.exports) output.push({ label: "Export orders", share: effects.exports / 100 });
