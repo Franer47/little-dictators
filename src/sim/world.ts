@@ -21,6 +21,7 @@ import { aiMonthly, aiRecruit, aiThink } from "./ai.ts";
 import { capitalOf, fieldStrength, organizeArmies, type ArmyLive, type Stance } from "./armies.ts";
 import { stabilityEffect, stabilityEvent, stabilityLines, startStability, updateStability, type StabilityLive } from "./stability.ts";
 import { fightWars, makePeace, type PeaceTerms } from "./war.ts";
+import { applyMarket, clearMarkets, type Market, type Policy } from "./markets.ts";
 
 /** What the world needs to know about a nation on the map (the placement screen's PlacedNation). */
 export interface WorldNation {
@@ -39,6 +40,8 @@ export interface DivisionLive {
 
 /** A nation's state that changes as time runs. */
 export interface NationLive {
+  /** A missing policy in an older save means balanced work and standard taxes. */
+  policy?: Policy;
   alive: boolean;
   population: number;
   treasury: number;
@@ -180,6 +183,8 @@ export class World {
   land: LandFacts[] = [];
   /** Each nation's neighbours (by id − 1), from the land. */
   neighbours: Set<number>[] = [];
+  /** Monthly batches of goods. Rebuilt from the current workforce and routes on load. */
+  markets: Market[] = [];
   wars: War[] = [];
   /** This month's battles (for the map). */
   battles: Battle[] = [];
@@ -303,6 +308,7 @@ export class World {
     for (let i = 0; i < this.live.length; i++) if (!this.live[i].armies && this.sheets[i]) organizeArmies(this, i + 1);
     if (this.sheets.length !== this.nations.length) everyone = true;
     const tributeIn = new Map<number, number>();
+    this.markets = clearMarkets(this);
     for (const l of this.live) for (const t of l.tributes) tributeIn.set(t.to, (tributeIn.get(t.to) ?? 0) + t.amount);
     // Month by month the numbers change slowly, so only a quarter of the nations (in turn) are
     // worked out again, plus the player's, those at war and those that just changed.
@@ -336,6 +342,7 @@ export class World {
     const l = this.live[id - 1];
     const mods: LiveState["mods"] = [];
     const output: LiveState["output"] = [];
+    applyMarket(this.markets[id - 1], l.policy, mods, output);
     for (const b of this.sim.buildings) {
       const count = l.buildings[b.id] ?? 0;
       if (!count) continue;

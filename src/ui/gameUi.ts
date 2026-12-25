@@ -13,6 +13,8 @@ import { badge, icon, scoreColor } from "./icons.ts";
 import { escapeHtml } from "./uiBits.ts";
 import { loadPref, savePref } from "./prefs.ts";
 import { setMonthProgress } from "./nationBar.ts";
+import { councilHtml } from "./council.ts";
+import { setPolicy } from "../sim/markets.ts";
 
 export interface GameHost {
   world(): World;
@@ -36,7 +38,7 @@ export interface GameHost {
   requestRender(): void;
 }
 
-type Panel = "build" | "wars" | "brush" | null;
+type Panel = "build" | "wars" | "brush" | "council" | null;
 type Brush = BrushId | "erase";
 
 const BRUSHES: { id: Brush; name: string; color: string; about: string }[] = [
@@ -88,6 +90,7 @@ export class GameUi {
       el.addEventListener("wheel", (e) => e.stopPropagation());
     }
     this.menu.innerHTML = `
+      <button type="button" data-open="council" title="Set taxes and work priorities, inspect trade">${badge("scales", "#83d3b2")}<span>Council</span></button>
       <button type="button" data-open="build" title="Buildings: push your nation to build">${badge("columns", "#e6c25a")}<span>Build</span></button>
       <button type="button" data-open="army" title="Your armies">${badge("swords", "#e0604f")}<span>Army</span></button>
       <button type="button" data-open="wars" title="Wars, allies and neighbours">${badge("flag", "#b494ec")}<span>Wars</span></button>
@@ -207,7 +210,7 @@ export class GameUi {
       if (this.dialog.hidden) this.showLetter();
     }
     if (this.panel && r.newYear) this.renderPanel();
-    else if (this.panel === "wars" || this.panel === "build") this.renderPanel();
+    else if (this.panel === "wars" || this.panel === "build" || this.panel === "council") this.renderPanel();
     if (r.newYear && (w.year - w.sim.clock.startYear) % w.sim.save.everyYears === 0) this.host.save();
     if (r.playerFell) {
       this.setSpeed(0);
@@ -261,6 +264,7 @@ export class GameUi {
       `<header><div><span class="gp-kicker">${escapeHtml(kicker)}</span><h2>${escapeHtml(title)}</h2></div><button type="button" class="gp-close" data-act="close" title="Close (Esc)">×</button></header>`;
     const influence = `<div class="gp-influence" title="Influence: what you spend to push your nation. You earn more each month when it's stable and likes its ruler.">${icon("star")} <b>${Math.floor(w.influence)}</b> influence</div>`;
     if (this.panel === "build") this.box.innerHTML = header("Construction", "National works") + influence + msg + this.buildHtml(w);
+    else if (this.panel === "council") this.box.innerHTML = header("Council & trade", "National policy") + councilHtml(w);
     else if (this.panel === "wars") this.box.innerHTML = header("Wars & diplomacy", "Your nation abroad") + influence + msg + this.warsHtml(w);
     else this.box.innerHTML = header("Brushes", "Paint the map") + influence + this.brushHtml(w);
   }
@@ -400,6 +404,11 @@ export class GameUi {
     const d = el.dataset;
     let decision: Decision | null = null;
     if (d.act === "close") return this.setPanel(null);
+    if (d.policy && d.choice) {
+      setPolicy(w, d.policy, d.choice);
+      this.host.afterPush();
+      return;
+    }
     if (d.build) decision = w.pushBuild(d.build);
     else if (d.clearbuild) decision = w.clearBuildQueue();
     else if (d.peace) decision = w.pushPeace(Number(d.peace));

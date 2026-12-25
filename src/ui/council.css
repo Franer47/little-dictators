@@ -1,0 +1,44 @@
+.council-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.council-options .gp-btn {
+  justify-content: center;
+  padding: 7px 4px;
+}
+
+.council-note {
+  color: rgba(241, 232, 212, 0.78);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.council-goods {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.council-goods :is(td, th) {
+  padding: 4px;
+  border-bottom: 1px solid rgba(212, 176, 98, 0.15);
+}
+
+.council-goods th:first-child {
+  text-align: left;
+  text-transform: capitalize;
+}
+
+.council-effect,
+.council-goods thead {
+  font-size: 11.5px;
+  color: var(--gold-bright);
+}
+
+.council-goods .short td:last-child {
+  color: #ffa692;
+  font-weight: 700;
+}

@@ -10,6 +10,7 @@ import { GameMap } from "../src/map/gameMap.ts";
 import { Terrain } from "../src/map/terrain.ts";
 import { parseSimData } from "../src/sim/simData.ts";
 import { siteBenefit, World } from "../src/sim/world.ts";
+import { goods, setPolicy } from "../src/sim/markets.ts";
 
 const data = (name: string) => JSON.parse(readFileSync(new URL(`../public/${name}.json`, import.meta.url), "utf8"));
 
@@ -40,6 +41,53 @@ function scenario() {
   for (const country of w.live) country.thinkMonth = 0;
   return w;
 }
+
+test("council policies change public support, taxes and jobs, then survive a reload", () => {
+  const w = scenario();
+  const base = w.sheets[0].stats;
+  const balanced = w.markets[0];
+  setPolicy(w, "tax", "high");
+  assert.ok(w.sheets[0].stats.income.value > base.income.value);
+  assert.ok(w.sheets[0].stats.popularity.value < base.popularity.value);
+  setPolicy(w, "tax", "relief");
+  assert.ok(w.sheets[0].stats.income.value < base.income.value);
+  assert.ok(w.sheets[0].stats.popularity.value > base.popularity.value);
+  setPolicy(w, "priority", "tools");
+  assert.ok(w.markets[0].jobs.miners > balanced.jobs.miners);
+  assert.ok(w.markets[0].goods.grain.made < balanced.goods.grain.made);
+  assert.ok(w.sheets[0].stats.food.value < base.food.value);
+  const restored = new World(w.opts);
+  restored.load(structuredClone(w.serialize()));
+  assert.deepEqual(restored.live[0].policy, { priority: "tools", tax: "relief" });
+  assert.deepEqual(restored.markets[0], w.markets[0]);
+  assert.equal(restored.sheets[0].stats.income.value, w.sheets[0].stats.income.value);
+});
+
+test("trade conserves goods, gets smiths back to work and ends at war", () => {
+  const w = scenario();
+  w.nations[1].nation.results.resource = { picks: [{ sliceId: "iron" }] } as Nation["results"][string];
+  w.live[1].buildings.farm = 3;
+  setPolicy(w, "priority", "tools");
+  const [west, east] = w.markets;
+  assert.ok(west.goods.grain.inbound > 0 && west.goods.iron.inbound > 0);
+  for (const good of goods) {
+    assert.equal(west.goods[good].inbound, east.goods[good].outbound);
+    assert.equal(west.goods[good].outbound, east.goods[good].inbound);
+  }
+  const { iron, tools } = west.goods;
+  assert.equal(tools.made, Math.min(iron.need, iron.made + iron.inbound));
+  const exportGDP = w.sheets[1].stats.gdp.value;
+  const food = w.sheets[0].stats.food.value;
+  w.declareWar(1, 2);
+  w.recompute();
+  const closed = w.markets[0];
+  assert.equal(closed.partners.size, 0);
+  assert.ok(closed.goods.grain.price > west.goods.grain.price);
+  assert.ok(closed.goods.tools.made < tools.made);
+  assert.ok(closed.jobs.idle > west.jobs.idle);
+  assert.ok(w.sheets[1].stats.gdp.value < exportGDP);
+  assert.ok(w.sheets[0].stats.food.value < food);
+});
 
 test("a sixth workshop is retained, increases output per person and survives a save", () => {
   const w = scenario();

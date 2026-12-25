@@ -5,6 +5,9 @@ English. Add your entry under **Unreleased** in the same pull request as the cha
 
 ## Unreleased
 
+- Set taxes and work priorities in Council. Watch grain, iron and tools move across
+  peaceful borders. A missing shipment can leave smiths idle or families short of food.
+
 ### Campaign preview
 - You can build past five sites of each kind. Later sites give smaller bonuses.
   Growing nations can run more projects at once, and your orders come first.

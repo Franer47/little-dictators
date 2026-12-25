@@ -333,6 +333,24 @@ simulation needs them: defence for wars and front lines, trade for income and co
 between nations, naval reach for overseas invasions, and cohesion for revolts and
 breakaways.
 
+## Council and trade
+
+Open **Council** to set taxes and work priorities directly. Relief gives up tax income
+for popular support. High taxes do the reverse. Fields move workers into agriculture
+and Forges put more people in mines and smithies. Returning to Balanced restores
+the usual distribution. These decisions take effect immediately and persist in saves.
+
+Farmers grow grain. Miners supply iron and each batch of iron lets smiths produce one
+batch of tools. A shortage leaves smiths idle. Plains, grain, rice and farms improve
+harvests. Hills, copper, iron and mining traditions help supply iron. Workshops and
+guilds let smiths process more of it. Households trade surplus goods across peaceful
+borders when relations exceed −50. The market shows monthly batches, net imports
+or exports and a price index where 100 means demand is met exactly.
+
+Grain shortages reduce food capacity. Tools and exports add to base GDP, so higher
+output also generates tax revenue. These are private trades without a second payment
+to the state treasury. The panel explains each effect and lists the busiest trade routes.
+
 ## Armies and fronts
 
 Soldiers serve in **divisions** of up to 400 troops,
